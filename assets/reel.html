@@ -56,6 +56,7 @@ body.auto #view{height:100vh;border-radius:0;box-shadow:none}
   <div><label class="f"><span id="lscenes"></span></label><div class="scenes" id="scenes"></div></div>
   <label class="f"><span id="lsec"></span><input type="range" id="sec" min="1.8" max="5" step="0.1"></label>
   <label class="f"><span id="lpace"></span><input type="range" id="pace" min="0.7" max="2" step="0.05"></label>
+  <label class="f"><span id="lmusic"></span><select id="music"></select></label>
   <button type="button" class="gen" id="gen"></button>
   <p class="msg" id="status"></p>
   <a class="dl" id="dl" hidden></a>
@@ -613,29 +614,60 @@ SC.summary = {bg: C.ink, fg: C.ivory, ac: C.clay, w: 1.3, has: () => true,
       text(ctx, g[0].toUpperCase(), x, y, {s: 27, w: 700, c: sc.fg, a: e.a * .6, dy: e.dy, ls: .12, max: cw});
       text(ctx, g[1], x, y + 118, {f: 'serif', w: 500, s: 124, c: i ? sc.fg : sc.ac, a: e.a, dy: e.dy, ls: -.045, max: cw}); }); }};
 
-SC.outro = {bg: C.ink, fg: C.ivory, ac: C.clay, fixed: 4.2, has: () => OPTS.outro !== false,
+/* Ending: the mark, the name of the skill, then the prompt that starts it, typed into a message box. */
+const TYPE0 = 1.7, CPS = 26;
+const promptText = () => tr(L.outro.prompt, {link: M.link}).replace(/\s+/g, ' ').trim();
+function promptLayout(ctx, maxW) {
+  const F = {w: 500, ls: -.01}, parts = tr(L.outro.prompt, {link: '\u0001'}).split('\u0001'), words = [];
+  const add = (str, link) => String(str || '').trim().split(/\s+/).filter(Boolean).forEach(w => words.push({s: w, link}));
+  add(parts[0], false); words.push({s: M.link, link: true}); add(parts[1], false);
+  let best = null;
+  for (let size = 46; size >= 22; size -= 2) {
+    const sp = measure(ctx, 'a a', F, size) - measure(ctx, 'aa', F, size), items = []; let x = 0, line = 0, i0 = 0, fits = true;
+    words.forEach(w => { const ww = measure(ctx, w.s, F, size); if (ww > maxW) fits = false; if (x > 0 && x + ww > maxW) { line++; x = 0; } items.push({s: w.s, link: w.link, x, line, i0}); x += ww + sp; i0 += w.s.length + 1; });
+    best = {items, size, lh: size * 1.34, lines: line + 1, total: i0 - 1, F};
+    if (fits && line <= 2) break;
+  }
+  return best;
+}
+SC.outro = {bg: C.ink, fg: C.ivory, ac: C.clay, fixed: 6.8, has: () => OPTS.outro !== false,
   build() { const r = rng(7), dust = []; for (let i = 0; i < 46; i++) dust.push({x: r() * W, y: r() * H, s: 1.5 + r() * 3.5, v: 18 + r() * 46, p: r() * 6.28, a: .12 + r() * .3}); return {dust}; },
-  gl(t) { const inn = E.out5(prog(t, 0, 1.5)), s = lerp(.2, 1, E.back(prog(t, 0, 1.1))), cam = camera({at: [0, 0, 0], yaw: lerp(1.1, 0, inn) + Math.sin(t * .9) * .16, pitch: lerp(-.5, .06, inn) + Math.cos(t * .7) * .05, ppu: lerp(250, 285, E.io2(prog(t, 0, 4.2))), cy: 680});
+  gl(t) { const inn = E.out5(prog(t, 0, 1.5)), s = lerp(.2, 1, E.back(prog(t, 0, 1.1))), cam = camera({at: [0, 0, 0], yaw: lerp(1.1, 0, inn) + Math.sin(t * .9) * .16, pitch: lerp(-.5, .06, inn) + Math.cos(t * .7) * .05, ppu: lerp(205, 232, E.io2(prog(t, 0, 6.8))), cy: 590});
     const a = t * 1.9 - .4;
     return {...cam, items: sparkItems(t, {s, spin: lerp(3.4, 0, inn) + t * .16, thick: 1.9, spec: 1.3}), light: [Math.cos(t * .8) * .6, .7, .7], center: [0, 0, 0], radius: 1.8, amb: .6, l2: [Math.cos(a) * 1.9, Math.sin(a) * 1.5, 1.25], l2i: 1.15}; },
   under(ctx, t) { /* light behind the spark, drawn before the 3D layer */
-    const k = E.out3(prog(t, .1, 1.2)), pulse = 1 + Math.sin(t * 2.2) * .05, g = ctx.createRadialGradient(540, 680, 0, 540, 680, 560 * pulse);
-    g.addColorStop(0, rgba(C.clay, .42 * k)); g.addColorStop(.45, rgba(C.clay, .13 * k)); g.addColorStop(1, rgba(C.clay, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 1340);
-    const fl = Math.max(0, 1 - Math.abs(t - 1.25) / .7), g2 = ctx.createRadialGradient(540, 680, 0, 540, 680, 700); g2.addColorStop(0, `rgba(255,236,224,${.5 * fl})`); g2.addColorStop(1, 'rgba(255,236,224,0)');
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(540, 680); ctx.scale(1, .035 + fl * .02); ctx.translate(-540, -680); ctx.fillStyle = g2; ctx.fillRect(-200, -400, W + 400, 2100); ctx.restore(); },
+    const k = E.out3(prog(t, .1, 1.2)), pulse = 1 + Math.sin(t * 2.2) * .05, g = ctx.createRadialGradient(540, 590, 0, 540, 590, 500 * pulse);
+    g.addColorStop(0, rgba(C.clay, .42 * k)); g.addColorStop(.45, rgba(C.clay, .13 * k)); g.addColorStop(1, rgba(C.clay, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 1200);
+    const fl = Math.max(0, 1 - Math.abs(t - 1.25) / .7), g2 = ctx.createRadialGradient(540, 590, 0, 540, 590, 700); g2.addColorStop(0, `rgba(255,236,224,${.5 * fl})`); g2.addColorStop(1, 'rgba(255,236,224,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(540, 590); ctx.scale(1, .035 + fl * .02); ctx.translate(-540, -590); ctx.fillStyle = g2; ctx.fillRect(-200, -400, W + 400, 2100); ctx.restore(); },
   draw(ctx, t, sc, S) {
     ctx.save(); S.dust.forEach(d => { const y = ((d.y - t * d.v) % H + H) % H, x = d.x + Math.sin(t * .7 + d.p) * 22, a = d.a * E.out3(prog(t, .2, 1)) * (.6 + .4 * Math.sin(t * 2 + d.p)); ctx.globalAlpha = a; ctx.fillStyle = d.s > 3.6 ? C.clay : C.ivory; ctx.beginPath(); ctx.arc(x, y, d.s, 0, 6.2832); ctx.fill(); }); ctx.restore();
-    const a = ap(t, 1.0), b = ap(t, 1.15, .7), c = ap(t, 1.5), d = ap(t, 1.75);
-    text(ctx, L.outro.made.toUpperCase(), 540, 1110, {s: 28, w: 700, c: sc.fg, a: a.a * .7, dy: a.dy, al: 'center', ls: .2});
+    const a = ap(t, .85), b = ap(t, 1.0, .7), k = ap(t, 1.3, .6);
+    text(ctx, L.outro.made.toUpperCase(), 540, 962, {s: 28, w: 700, c: sc.fg, a: a.a * .7, dy: a.dy, al: 'center', ls: .2});
     /* wordmark with a band of light passing over it */
-    const WM = {f: 'serif', w: 500, s: 168, ls: -.04}, m = text(ctx, 'claude-recap', 540, 0, {...WM, dry: true, al: 'center'});
+    const WM = {f: 'serif', w: 500, s: 150, ls: -.04}, m = text(ctx, 'claude-recap', 540, 0, {...WM, dry: true, al: 'center'});
     wm.width = W; wm.height = 300; const x = wm.getContext('2d'); x.clearRect(0, 0, W, 300);
     text(x, 'claude-recap', 540, 210, {...WM, s: m.s, c: C.ivory, al: 'center'});
-    const sw = lerp(-500, W + 500, E.io2(prog(t, 1.5, 1.5))), gr = x.createLinearGradient(sw - 260, 0, sw + 260, 0); gr.addColorStop(0, 'rgba(217,119,87,0)'); gr.addColorStop(.5, 'rgba(240,150,118,.95)'); gr.addColorStop(1, 'rgba(217,119,87,0)');
+    const sw = lerp(-500, W + 500, E.io2(prog(t, 1.4, 1.5))), gr = x.createLinearGradient(sw - 260, 0, sw + 260, 0); gr.addColorStop(0, 'rgba(217,119,87,0)'); gr.addColorStop(.5, 'rgba(240,150,118,.95)'); gr.addColorStop(1, 'rgba(217,119,87,0)');
     x.globalCompositeOperation = 'source-atop'; x.fillStyle = gr; x.fillRect(0, 0, W, 300); x.globalCompositeOperation = 'source-over';
-    ctx.save(); ctx.globalAlpha = b.a; ctx.drawImage(wm, 0, 1050 + b.dy); ctx.restore();
-    text(ctx, M.link, 540, 1376, {s: 40, w: 700, c: sc.ac, a: c.a, dy: c.dy, al: 'center'});
-    text(ctx, L.outro.cta, 540, 1452, {s: 32, w: 500, c: sc.fg, a: d.a * .78, dy: d.dy, al: 'center'});
+    ctx.save(); ctx.globalAlpha = b.a; ctx.drawImage(wm, 0, 890 + b.dy); ctx.restore();
+    /* message box */
+    const X0 = SAFE.l, BW = SAFE.r - SAFE.l, PAD = 46, lay = S.lay || (S.lay = promptLayout(ctx, BW - PAD * 2)), BH = PAD + lay.lines * lay.lh + 106, Y0 = 1262;
+    const n = Math.floor(clamp((t - TYPE0) * CPS, 0, lay.total)), done = n >= lay.total, tSend = TYPE0 + lay.total / CPS + .35, base = Y0 + PAD + lay.size * .82;
+    text(ctx, L.outro.ask, X0 + 8, Y0 - 30, {s: 30, w: 600, c: sc.fg, a: k.a * .74, dy: k.dy});
+    ctx.save(); ctx.globalAlpha = k.a; ctx.translate(0, k.dy);
+    ctx.fillStyle = '#262624'; ctx.beginPath(); ctx.roundRect(X0, Y0, BW, BH, 44); ctx.fill(); ctx.strokeStyle = rgba(done ? C.clay : C.ivory, done ? .55 : .16); ctx.lineWidth = 2.5; ctx.stroke();
+    let cx = X0 + PAD, cy = base;
+    lay.items.forEach(it => { if (n <= it.i0) return; const str = it.s.slice(0, n - it.i0), xx = X0 + PAD + it.x, yy = base + it.line * lay.lh;
+      text(ctx, str, xx, yy, {...lay.F, s: lay.size, c: it.link ? C.clay : C.ivory, max: 9999}); cx = xx + measure(ctx, str, lay.F, lay.size); cy = yy; });
+    if (t > TYPE0 - .6 && (!done || Math.floor(t * 2.5) % 2 === 0)) { ctx.fillStyle = C.clay; ctx.fillRect(cx + 4, cy - lay.size * .8, 4, lay.size * 1.02); }
+    const press = 1 - Math.sin(clamp(prog(t, tSend, .3)) * Math.PI) * .16, lit = done ? E.out3(prog(t, tSend - .3, .3)) : 0;
+    ctx.translate(X0 + BW - PAD - 34, Y0 + BH - PAD - 26); ctx.scale(press, press);
+    ctx.fillStyle = rgba(C.ivory, .14); ctx.beginPath(); ctx.arc(0, 0, 36, 0, 6.2832); ctx.fill();
+    if (lit > 0) { ctx.globalAlpha = k.a * lit; ctx.fillStyle = C.clay; ctx.beginPath(); ctx.arc(0, 0, 36, 0, 6.2832); ctx.fill(); ctx.globalAlpha = k.a; }
+    ctx.strokeStyle = rgba(C.ivory, .5 + .5 * lit); ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, -13); ctx.moveTo(-12, -2); ctx.lineTo(0, -14); ctx.lineTo(12, -2); ctx.stroke();
+    ctx.restore();
+    const d = ap(t, tSend + .1); text(ctx, L.outro.where, 540, Y0 + BH + 70, {s: 30, w: 500, c: sc.fg, a: d.a * .72, dy: d.dy, al: 'center'});
   }};
 const wm = document.createElement('canvas');
 const ORDER = ['intro', 'tokens', 'prompts', 'days', 'hours', 'models', 'projects', 'tools', 'prs', 'words', 'scale', 'value', 'records', 'summary', 'outro'];
@@ -646,7 +678,7 @@ const view = document.getElementById('view'), octx = view.getContext('2d', {alph
 const layers = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return {c, x: c.getContext('2d', {alpha: false})}; });
 let TL = [], TOTAL = 0;
 /* pace stretches everything a scene does (counting, charts growing, camera) and how long it stays: 1.4 is 40% slower */
-const state = {scenes: OPTS.scenes.slice(), seconds: OPTS.seconds || 2.8, pace: clamp(OPTS.pace || 1, .6, 2.2)};
+const state = {scenes: OPTS.scenes.slice(), seconds: OPTS.seconds || 2.8, pace: clamp(OPTS.pace || 1, .6, 2.2), music: OPTS.music || 'none'};
 const xf = () => XF * Math.min(state.pace, 1.5);
 function available(id) { return !!SC[id] && SC[id].has(); }
 function buildTimeline() {
@@ -678,7 +710,7 @@ function renderFrame(t) {
 }
 
 /* ---------- MP4 writer (one H.264 track) ---------- */
-function mp4(samples, avcC, fps) {
+function mp4(samples, avcC, fps, au) {
   const enc = new TextEncoder(), cat = arr => { const n = arr.reduce((a, b) => a + b.length, 0), o = new Uint8Array(n); let p = 0; for (const a of arr) { o.set(a, p); p += a.length; } return o; };
   const u32 = n => new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]), u16 = n => new Uint8Array([(n >> 8) & 255, n & 255]), z = n => new Uint8Array(n), s4 = s => enc.encode(s);
   const box = (type, ...p) => { const body = cat(p); return cat([u32(body.length + 8), s4(type), body]); }, full = (type, v, flags, ...p) => box(type, new Uint8Array([v, (flags >> 16) & 255, (flags >> 8) & 255, flags & 255]), ...p);
@@ -695,9 +727,112 @@ function mp4(samples, avcC, fps) {
     const mdia = box('mdia', full('mdhd', 0, 0, u32(0), u32(0), u32(TS), u32(n * delta), u16(0x55C4), u16(0)), full('hdlr', 0, 0, u32(0), s4('vide'), z(12), s4('VideoHandler'), z(1)), minf);
     const edts = shift ? box('edts', full('elst', 0, 0, u32(1), u32(durMs), u32(shift), u32(0x10000))) : z(0);
     const trak = box('trak', full('tkhd', 0, 3, u32(0), u32(0), u32(1), u32(0), u32(durMs), z(8), u16(0), u16(0), u16(0), u16(0), MAT, u32(W << 16), u32(H << 16)), edts, mdia);
-    return box('moov', full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(durMs), u32(0x10000), u16(0x100), z(10), MAT, z(24), u32(2)), trak); };
-  const moov = build(ftyp.length + build(0).length + 8), total = samples.reduce((a, s) => a + s.data.length, 0);
-  return new Blob([ftyp, moov, u32(total + 8), s4('mdat'), ...samples.map(s => s.data)], {type: 'video/mp4'});
+    return box('moov', full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(durMs), u32(0x10000), u16(0x100), z(10), MAT, z(24), u32(au ? 3 : 2)), trak, sound(off + total)); };
+  /* second track: AAC frames of 1024 samples, stored after the video data in one chunk */
+  const sound = off => { if (!au) return z(0); const an = au.frames.length, L = au.asc.length, rate = au.bitrate || 160000;
+    const esds = full('esds', 0, 0, new Uint8Array([3, 23 + L, 0, 2, 0, 4, 15 + L, 0x40, 0x15, 0, 0, 0]), u32(rate), u32(rate), new Uint8Array([5, L]), au.asc, new Uint8Array([6, 1, 2]));
+    const stbl = box('stbl', full('stsd', 0, 0, u32(1), box('mp4a', z(6), u16(1), z(8), u16(au.ch), u16(16), z(4), u16(au.sr), u16(0), esds)), full('stts', 0, 0, u32(1), u32(an), u32(1024)),
+      full('stsc', 0, 0, u32(1), u32(1), u32(an), u32(1)), full('stsz', 0, 0, u32(0), u32(an), ...au.frames.map(f => u32(f.length))), full('stco', 0, 0, u32(1), u32(off)));
+    const minf = box('minf', full('smhd', 0, 0, z(4)), box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), stbl);
+    const mdia = box('mdia', full('mdhd', 0, 0, u32(0), u32(0), u32(au.sr), u32(an * 1024), u16(0x55C4), u16(0)), full('hdlr', 0, 0, u32(0), s4('soun'), z(12), s4('SoundHandler'), z(1)), minf);
+    return box('trak', full('tkhd', 0, 3, u32(0), u32(0), u32(2), u32(0), u32(Math.round(an * 1024000 / au.sr)), z(8), u16(0), u16(1), u16(0x100), u16(0), MAT, u32(0), u32(0)), mdia); };
+  const total = samples.reduce((a, s) => a + s.data.length, 0), atotal = au ? au.frames.reduce((a, f) => a + f.length, 0) : 0;
+  const moov = build(ftyp.length + build(0).length + 8);
+  return new Blob([ftyp, moov, u32(total + atotal + 8), s4('mdat'), ...samples.map(s => s.data), ...(au ? au.frames : [])], {type: 'video/mp4'});
+}
+/* ---------- music: an original track made here with oscillators and noise, so there is nothing to license ---------- */
+const MUSIC = {drive: {bpm: 104, four: true, arp: 4, bright: 1}, calm: {bpm: 84, four: false, arp: 2, bright: .55}};
+async function renderMusic(style) {
+  const P = MUSIC[style], OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!P || !OAC || !TL.length) return null;
+  const SR = 48000, end = TOTAL, ac = new OAC(2, Math.ceil(end * SR), SR), rnd = rng(31);
+  const beat = 60 / P.bpm, bar = beat * 4, drop = TL.length > 2 ? TL[1].start : 0, out = TL.find(e => e.sc.id === 'outro'), tOut = out ? out.start : end;
+  const g0 = drop - Math.ceil(drop / bar) * bar;                  /* a bar line falls exactly on the first cut */
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const master = ac.createGain(), comp = ac.createDynamicsCompressor(); comp.threshold.value = -17; comp.knee.value = 9; comp.ratio.value = 3.5; comp.attack.value = .004; comp.release.value = .2;
+  master.gain.setValueAtTime(.0001, 0); master.gain.exponentialRampToValueAtTime(.9, .7); master.gain.setValueAtTime(.9, Math.max(.8, end - 1.7)); master.gain.linearRampToValueAtTime(.0001, end - .03);
+  const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 38; hp.Q.value = .7; const air = ac.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 4200; air.gain.value = 5; master.connect(hp); hp.connect(air); air.connect(comp); comp.connect(ac.destination);
+  const ir = ac.createBuffer(2, Math.round(SR * 2.6), SR); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (rnd() * 2 - 1) * Math.pow(1 - i / d.length, 2.8); }
+  const rev = ac.createConvolver(), revG = ac.createGain(); rev.buffer = ir; revG.gain.value = .3; rev.connect(revG); revG.connect(master);
+  const dl = ac.createDelay(2), fb = ac.createGain(), dlG = ac.createGain(), dlF = ac.createBiquadFilter(); dl.delayTime.value = beat * .75; fb.gain.value = .36; dlG.gain.value = .32; dlF.type = 'lowpass'; dlF.frequency.value = 2600;
+  dl.connect(dlF); dlF.connect(fb); fb.connect(dl); dlF.connect(dlG); dlG.connect(master); dlG.connect(rev);
+  const nb = ac.createBuffer(1, SR * 2, SR); { const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1; }
+  /* one voice: oscillator or noise, optional filter, an envelope, any number of outputs */
+  const voice = (o) => { if (o.t1 <= 0 || o.t0 >= end) return; const t0 = Math.max(0, o.t0), v = ac.createGain(); let src, tail = v;
+    if (o.noise) { src = ac.createBufferSource(); src.buffer = nb; src.loop = true; src.loopStart = 0; src.loopEnd = 2; } else { src = ac.createOscillator(); src.type = o.type || 'sine'; src.frequency.setValueAtTime(o.f, t0); if (o.f2) src.frequency.exponentialRampToValueAtTime(o.f2, t0 + (o.glide || .1)); if (o.det) src.detune.value = o.det; }
+    if (o.filter) { const f = ac.createBiquadFilter(); f.type = o.filter; f.frequency.setValueAtTime(o.c0, t0); if (o.c1) f.frequency.exponentialRampToValueAtTime(o.c1, t0 + (o.cd || .15)); f.Q.value = o.q || .7; src.connect(f); f.connect(v); } else src.connect(v);
+    const a = o.a || .005, r = o.r || .1; v.gain.setValueAtTime(.0001, t0); v.gain.linearRampToValueAtTime(o.g, t0 + a);
+    if (o.decay) v.gain.exponentialRampToValueAtTime(.0001, t0 + a + o.decay); else { v.gain.setValueAtTime(o.g, Math.max(t0 + a, o.t1)); v.gain.linearRampToValueAtTime(.0001, o.t1 + r); }
+    (o.to || [master]).forEach(n => tail.connect(n)); src.start(t0, o.noise ? rnd() * 1.5 : undefined); src.stop((o.decay ? t0 + a + o.decay : o.t1 + r) + .05); };
+  /* harmony: vi IV I V in C, the mood of a hopeful recap */
+  const CH = [[57, 60, 64, 67], [53, 57, 60, 64], [48, 55, 60, 64], [55, 59, 62, 67]], ROOT = [45, 41, 36, 43], SEQ = [0, 1, 2, 3, 2, 1, 2, 3, 0, 2, 1, 3, 2, 3, 1, 2];
+  /* [eighth-note step, MIDI note, length in eighths] for each of the four bars */
+  const LEAD = [[[0, 76, 2], [3, 79, 1], [4, 81, 3]], [[0, 79, 2], [3, 76, 1], [4, 72, 3]], [[0, 74, 1], [1, 76, 2], [4, 79, 2], [6, 76, 2]], [[0, 74, 3], [4, 71, 3]]];
+  const padBus = ac.createGain(), padF = ac.createBiquadFilter(); padF.type = 'lowpass'; padF.Q.value = .5; padF.connect(padBus); padBus.connect(master); padBus.connect(rev);
+  const open = 1300 + 1300 * P.bright; padF.frequency.setValueAtTime(380, 0); padF.frequency.linearRampToValueAtTime(open, Math.max(1, drop)); padF.frequency.setValueAtTime(open, tOut); padF.frequency.linearRampToValueAtTime(800, end);
+  padBus.gain.setValueAtTime(1, 0);
+  const bassF = ac.createBiquadFilter(); bassF.type = 'lowpass'; bassF.frequency.value = 520; bassF.connect(master);
+  for (let b = 0, t = g0; t < end; b++, t += bar) {
+    const ch = CH[b % 4], groove = t >= drop - .01 && t < tOut - .01, last = t + bar > tOut;
+    ch.forEach((m, i) => { [-8, 7].forEach(det => voice({type: 'sawtooth', f: hz(m), det, t0: t, t1: t + bar, a: .45, r: .7, g: .036, to: [padF]})); if (i === 0) voice({type: 'sine', f: hz(m - 12), t0: t, t1: t + bar, a: .3, r: .6, g: .018, to: [padF]}); });
+    const steps = 4 * P.arp;
+    for (let k = 0; k < steps; k++) { const tt = t + k * bar / steps; if (tt >= tOut + bar) break; const m = ch[SEQ[(k * (P.arp === 4 ? 1 : 2)) % 16]] + 12 + (k % 8 === 7 ? 12 : 0), soft = tt < drop || tt >= tOut;
+      voice({type: P.four ? 'sawtooth' : 'triangle', f: hz(m), t0: tt, t1: tt + .1, a: .004, decay: P.four ? .22 : .5, g: (soft ? .045 : .072) * (k % 2 ? .8 : 1), filter: 'lowpass', c0: soft ? 1900 : 4600 * (.6 + .4 * P.bright), c1: 700, cd: .22, q: 2.2, to: [master, dl]}); }
+    if (!groove) continue;
+    (P.four ? [0, 1.5, 2, 3.5] : [0, 2.5]).forEach(bt => { const tt = t + bt * beat, f = hz(ROOT[b % 4]); voice({type: 'triangle', f: f * 2, t0: tt, t1: tt + beat * .4, a: .008, r: .14, g: .15, to: [bassF]}); voice({type: 'sine', f, t0: tt, t1: tt + beat * .42, a: .008, r: .14, g: .1}); });
+    (P.four ? [0, 1, 2, 3] : [0, 2.5]).forEach(bt => { const tt = t + bt * beat; voice({type: 'sine', f: 160, f2: 50, glide: .1, t0: tt, t1: tt + .1, a: .002, decay: .2, g: .58}); voice({noise: true, t0: tt, t1: tt + .01, a: .001, decay: .012, g: .12, filter: 'bandpass', c0: 3200, q: .8});
+      padBus.gain.setValueAtTime(.5, tt); padBus.gain.linearRampToValueAtTime(1, Math.min(end, tt + beat * .85)); });
+    [1, 3].forEach(bt => { const tt = t + bt * beat; [0, .012, .026].forEach((o, i) => voice({noise: true, t0: tt + o, t1: tt + o + .05, a: .001, decay: i === 2 ? .16 : .02, g: P.four ? .26 : .15, filter: 'bandpass', c0: 1650, q: .9, to: [master, rev]})); });
+    for (let k = 0; k < (P.four ? 8 : 4); k++) { const step = P.four ? .5 : 1, tt = t + (k * step + (P.four ? 0 : .5)) * beat, off = P.four ? k % 2 === 1 : true;
+      voice({noise: true, t0: tt, t1: tt + .03, a: .001, decay: off ? .07 : .03, g: off ? .15 : .06, filter: 'highpass', c0: 7200, q: .7}); }
+    if (t >= drop + bar * 4 - .01) (LEAD[b % 4]).forEach(([st, m, ln]) => { const tt = t + st * beat / 2; if (tt >= tOut - .05) return;
+      voice({type: 'triangle', f: hz(m), t0: tt, t1: tt + ln * beat / 2 * .8, a: .012, r: .28, g: .085, to: [master, dl, rev]}); voice({type: 'sine', f: hz(m + 12), t0: tt, t1: tt + ln * beat / 2 * .5, a: .01, r: .2, g: .022, to: [master, rev]}); });
+    if (last) voice({noise: true, t0: tOut - bar * .5, t1: tOut, a: bar * .5, r: .08, g: .05, filter: 'bandpass', c0: 500, c1: 6000, cd: bar * .5, q: 1.2, to: [master, rev]});
+  }
+  /* a soft sweep into every cut */
+  TL.forEach((e, i) => { if (i) voice({noise: true, t0: e.start - .5, t1: e.start + .05, a: .5, r: .3, g: .045, filter: 'bandpass', c0: 350, c1: 4800, cd: .55, q: 1.4, to: [master, rev]}); });
+  /* keys while the prompt is typed, and a two-note chime when it is sent */
+  if (out) { const str = promptText(), k0 = out.start + TYPE0 * state.pace;
+    for (let i = 0; i < str.length; i++) { if (str[i] === ' ') continue; voice({noise: true, t0: k0 + i / CPS * state.pace, t1: 0.01 + k0 + i / CPS * state.pace, a: .001, decay: .022, g: .05 + rnd() * .03, filter: 'bandpass', c0: 2400 + rnd() * 1800, q: 1.5}); }
+    const ts = out.start + (TYPE0 + str.length / CPS + .35) * state.pace; [[76, 0], [81, .1]].forEach(([m, o]) => voice({type: 'sine', f: hz(m + 12), t0: ts + o, t1: ts + o + .1, a: .004, decay: .5, g: .11, to: [master, rev, dl]})); }
+  const buf = await ac.startRendering();
+  /* level: bring the loudest sample to a fixed ceiling, so nothing clips */
+  let peak = 0; for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; } }
+  if (peak > 0) { const k = .86 / peak; for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= k; } }
+  /* a quiet mix is lifted towards a common loudness; tanh rounds the few peaks that would pass the ceiling */
+  let sq = 0; for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) sq += d[i] * d[i]; }
+  const rms = Math.sqrt(sq / (buf.length * 2)), lift = rms > 0 ? Math.min(2, .17 / rms) : 1;
+  if (lift > 1.05) for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * lift) * .93; }
+  return buf;
+}
+async function encodeAAC(buf) {
+  if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') return null;
+  const cfg = {codec: 'mp4a.40.2', sampleRate: buf.sampleRate, numberOfChannels: 2, bitrate: 160000};
+  try { if (!(await AudioEncoder.isConfigSupported(cfg)).supported) return null; } catch (e) { return null; }
+  const frames = []; let asc = null, fail = null;
+  const enc = new AudioEncoder({error: e => { fail = e; }, output: (ch, md) => { const dc = md && md.decoderConfig && md.decoderConfig.description;
+    if (dc && !asc) asc = dc instanceof ArrayBuffer ? new Uint8Array(dc.slice(0)) : new Uint8Array(dc.buffer.slice(dc.byteOffset, dc.byteOffset + dc.byteLength));
+    const d = new Uint8Array(ch.byteLength); ch.copyTo(d); frames.push(d); }});
+  try { enc.configure(cfg);
+    const A = buf.getChannelData(0), B = buf.getChannelData(1), N = buf.length, STEP = 4800;
+    for (let i = 0; i < N; i += STEP) { const n = Math.min(STEP, N - i), data = new Float32Array(n * 2); data.set(A.subarray(i, i + n), 0); data.set(B.subarray(i, i + n), n);
+      const ad = new AudioData({format: 'f32-planar', sampleRate: buf.sampleRate, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i * 1e6 / buf.sampleRate), data}); enc.encode(ad); ad.close();
+      if (fail) return null; if (enc.encodeQueueSize > 20) await new Promise(r => setTimeout(r, 1)); }
+    await enc.flush(); enc.close(); } catch (e) { return null; }
+  if (fail || !frames.length) return null;
+  return {frames, asc: asc || new Uint8Array([0x11, 0x90]), sr: buf.sampleRate, ch: 2, bitrate: cfg.bitrate};
+}
+function wavBlob(buf) {
+  const n = buf.length, out = new DataView(new ArrayBuffer(44 + n * 4)), A = buf.getChannelData(0), B = buf.getChannelData(1), str = (o, t) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); str(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true); out.setUint32(24, buf.sampleRate, true); out.setUint32(28, buf.sampleRate * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * 4, true);
+  for (let i = 0; i < n; i++) { out.setInt16(44 + i * 4, Math.round(clamp(A[i], -1, 1) * 32767), true); out.setInt16(46 + i * 4, Math.round(clamp(B[i], -1, 1) * 32767), true); }
+  return new Blob([out.buffer], {type: 'audio/wav'});
+}
+/* The music for the current timeline: {au} when this browser encodes AAC, {wav} when it only could render it, {} when off. */
+async function music() {
+  if (!MUSIC[state.music]) return {};
+  let buf = null; try { buf = await renderMusic(state.music); } catch (e) { buf = null; }
+  if (!buf) return {};
+  const au = await encodeAAC(buf); return au ? {au} : {wav: wavBlob(buf)};
 }
 async function pickCodec() {
   if (typeof VideoEncoder === 'undefined') return null;
@@ -723,7 +858,8 @@ async function exportVideo(onProgress) {
   }
   await enc.flush(); enc.close(); if (fail) throw fail;
   if (!avcC || !samples.length) { const e = new Error('encoder produced no output'); e.code = 'no-encoder'; throw e; }
-  return {blob: mp4(samples, avcC, FPS), frames: n, ms: Math.round(performance.now() - t0), codec: cfg.codec, seconds: n / FPS};
+  const mu = await music();
+  return {blob: mp4(samples, avcC, FPS, mu.au), frames: n, ms: Math.round(performance.now() - t0), codec: cfg.codec, seconds: n / FPS, music: mu.au ? 'aac' : mu.wav ? 'wav' : 'none', wav: mu.wav || null};
 }
 
 /* ---------- player and panel ---------- */
@@ -744,6 +880,7 @@ function panel() {
     c.onchange = () => { state.scenes = ORDER.filter(x => (x === id ? c.checked : state.scenes.includes(x))); refresh(false); }; l.appendChild(c); l.appendChild(document.createTextNode(id === 'outro' ? U.outro : (L.sceneNames[id] || id))); box.appendChild(l); });
   sel.onchange = () => { if (sel.value === 'custom') return; const keepOutro = state.scenes.includes('outro') || !available('outro'); state.scenes = OPTS.presets[sel.value].slice().concat(keepOutro ? ['outro'] : []); refresh(true); };
   $('sec').value = state.seconds; $('sec').oninput = () => { state.seconds = +$('sec').value; refresh(false); };
+  { const ms = $('music'), names = L.ui.musicNames || {}; $('lmusic').textContent = L.ui.music || 'Music'; ['none', 'drive', 'calm'].forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = names[k] || k; ms.appendChild(o); }); ms.value = MUSIC[state.music] ? state.music : 'none'; ms.onchange = () => { state.music = ms.value; }; }
   $('pace').value = state.pace; $('pace').oninput = () => { const at = TOTAL ? tNow / TOTAL : 0; state.pace = +$('pace').value; refresh(false); tNow = at * TOTAL; };
   $('bplay').onclick = () => { playing = !playing; $('bplay').textContent = playing ? U.pause : U.play; }; $('bplay').textContent = U.pause;
   $('scrub').oninput = () => { tNow = $('scrub').value / 1000 * TOTAL; };
@@ -772,9 +909,10 @@ async function auto(fontsOk) {
     const png = async (t, name) => { renderFrame(t); const b = await new Promise(r => view.toBlob(r, 'image/png')); await post('/png?name=' + encodeURIComponent(name), b); };
     if (AUTO === 'frames') { const ts = (q.get('at') || '').split(',').filter(Boolean).map(Number); for (let i = 0; i < ts.length; i++) await png(ts[i], 'frame-' + String(i + 1).padStart(2, '0') + '.png'); await status({stage: 'done', frames: ts.length}); return; }
     const pe = TL.find(e => e.sc.id === 'summary') || TL[0]; await png(pe.start + pe.dur - xf() - .1, 'poster.png');
-    if (AUTO === 'jpeg') { const n = Math.round(TOTAL * FPS); for (let i = 0; i < n; i++) { renderFrame(i / FPS); const b = await new Promise(r => view.toBlob(r, 'image/jpeg', .95)); await post('/frame?i=' + i, b); if (i % 30 === 0) await status({stage: 'progress', i, n}); } await status({stage: 'done', frames: n, mode: 'jpeg'}); return; }
+    if (AUTO === 'jpeg') { const n = Math.round(TOTAL * FPS); for (let i = 0; i < n; i++) { renderFrame(i / FPS); const b = await new Promise(r => view.toBlob(r, 'image/jpeg', .95)); await post('/frame?i=' + i, b); if (i % 30 === 0) await status({stage: 'progress', i, n}); } const mu = await music(); if (mu.wav || mu.au) { const b = mu.wav || wavBlob(await renderMusic(state.music)); await post('/audio', b); } await status({stage: 'done', frames: n, mode: 'jpeg', music: mu.wav || mu.au ? 'wav' : 'none'}); return; }
     const r = await exportVideo(p => { status({stage: 'progress', i: Math.round(p * TOTAL * FPS), n: Math.round(TOTAL * FPS)}); });
-    await post('/video', r.blob); await status({stage: 'done', frames: r.frames, ms: r.ms, codec: r.codec, bytes: r.blob.size, seconds: r.seconds});
+    if (r.wav) await post('/audio', r.wav);
+    await post('/video', r.blob); await status({stage: 'done', frames: r.frames, ms: r.ms, codec: r.codec, bytes: r.blob.size, seconds: r.seconds, music: r.music});
   } catch (e) { await status({stage: 'error', code: e.code || 'exception', message: String(e && (e.stack || e.message) || e)}); }
 }
 /* Used by the tests: builds the normal page, presses the generate button and reports what the person would see. */

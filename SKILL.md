@@ -165,13 +165,14 @@ The pull request chart stays, because GitHub keeps the whole history. The choice
 
 ## Reel
 
-A vertical video (1080x1920, 30 fps, H.264 MP4, no audio) with 3D motion built from the same numbers. Offer it after the cards are approved.
+A vertical video (1080x1920, 30 fps, H.264 MP4) with 3D motion built from the same numbers. Offer it after the cards are approved.
 
 1. Ask what goes in, proposing a default. Presets:
    - `numbers` (default, about 34 seconds): intro, tokens, prompts, days, hours, models, tools, prs, words, scale, value, summary. No project names.
    - `full` (about 40 seconds): adds `projects` and `records`. `projects` is the only scene that prints project names, as they appear on the cards (hidden, renamed and anonymous projects are respected).
    - `short` (about 14 seconds): intro, tokens, days, summary.
    - Or an exact list, for example `--scenes intro,prompts,days,hours,words`. A scene without data is skipped and the command says which.
+   - Music: silent by default, since most people add a song in the app. `--music drive` or `--music calm` adds an original soundtrack made by the page itself, free to post. You cannot hear it: offer both and let the person choose.
    - Pace: `--pace 1.4` makes all motion 40% slower, for a person who finds the video rushed or wants it nearer one minute (see `references/reel.md`, "Length and pace").
 2. Render (about 10 seconds):
 
@@ -179,9 +180,9 @@ A vertical video (1080x1920, 30 fps, H.264 MP4, no audio) with 3D motion built f
 python3 "SKILL_DIR/scripts/recap.py" reel --preset numbers
 ```
 
-3. Read the poster image the command reports (`reel/claude-recap-reel-<preset>.png`), the same way you look at the sheets. For a closer check, `--frames 2,8,15,25` writes those moments as single images. Then tell the person where the MP4 is, how long it runs and which scenes it has. The file has no audio: music is added in the Instagram or TikTok editor.
+3. Read the poster image the command reports (`reel/claude-recap-reel-<preset>.png`), the same way you look at the sheets. For a closer check, `--frames 2,8,15,25` writes those moments as single images. Then tell the person where the MP4 is, how long it runs and which scenes it has. Say whether it carries music.
 
-The Reel ends with a short sign-off showing the name of the skill and its address, so viewers can find it. It is on by default; `--no-outro` removes it when the person prefers the video without it. Options can also live in `config.json` under `"reel"`.
+The Reel ends with the name of the skill and the prompt that starts it, typed into a message box, so viewers can copy it. It is on by default; `--no-outro` removes it when the person prefers the video without it. Options can also live in `config.json` under `"reel"`.
 
 `CANNOT RENDER HERE` (exit code 3) means this machine has no browser able to encode the video. Open `site/reel.html` in the person's own Chrome or Edge: the page plays the Reel, lets them switch scenes on and off and has a button that generates and downloads the MP4. Offer the same page when the person wants to try combinations themselves. Scenes, options and troubleshooting: `references/reel.md`.
 

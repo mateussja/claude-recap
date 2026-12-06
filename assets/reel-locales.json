@@ -135,7 +135,9 @@
   },
   "outro": {
    "made": "feito com a skill",
-   "cta": "Faça a sua retrospectiva"
+   "ask": "Peça ao seu Claude",
+   "prompt": "Faça minha retrospectiva do Claude com {link}",
+   "where": "Funciona no Claude Code"
   },
   "sceneNames": {
    "intro": "Abertura",
@@ -174,8 +176,14 @@
    "download": "Baixar MP4",
    "noEncoder": "Este navegador não codifica H.264. Abra a página no Chrome ou no Edge.",
    "length": "Duração: {s} s",
-   "hint": "Vídeo em 1080 × 1920, 30 quadros por segundo, sem áudio. Tudo é gerado neste navegador.",
-   "pace": "Ritmo (maior é mais lento)"
+   "hint": "Vídeo em 1080 × 1920, 30 quadros por segundo. Tudo é gerado neste navegador.",
+   "pace": "Ritmo (maior é mais lento)",
+   "music": "Música",
+   "musicNames": {
+    "none": "Sem música",
+    "drive": "Animada",
+    "calm": "Calma"
+   }
   }
  },
  "en": {
@@ -314,7 +322,9 @@
   },
   "outro": {
    "made": "made with the skill",
-   "cta": "Make your own recap"
+   "ask": "Ask your Claude",
+   "prompt": "Build my Claude recap with {link}",
+   "where": "Works in Claude Code"
   },
   "sceneNames": {
    "intro": "Opening",
@@ -353,8 +363,14 @@
    "download": "Download MP4",
    "noEncoder": "This browser cannot encode H.264. Open the page in Chrome or Edge.",
    "length": "Length: {s} s",
-   "hint": "Video in 1080 × 1920, 30 frames per second, no audio. Everything is generated in this browser.",
-   "pace": "Pace (higher is slower)"
+   "hint": "Video in 1080 × 1920, 30 frames per second. Everything is generated in this browser.",
+   "pace": "Pace (higher is slower)",
+   "music": "Music",
+   "musicNames": {
+    "none": "No music",
+    "drive": "Upbeat",
+    "calm": "Calm"
+   }
   }
  },
  "es": {
@@ -493,7 +509,9 @@
   },
   "outro": {
    "made": "hecho con la skill",
-   "cta": "Haz tu propio resumen"
+   "ask": "Pídele a tu Claude",
+   "prompt": "Haz mi resumen de Claude con {link}",
+   "where": "Funciona en Claude Code"
   },
   "sceneNames": {
    "intro": "Apertura",
@@ -532,8 +550,14 @@
    "download": "Descargar MP4",
    "noEncoder": "Este navegador no codifica H.264. Abre la página en Chrome o Edge.",
    "length": "Duración: {s} s",
-   "hint": "Video de 1080 × 1920, 30 cuadros por segundo, sin audio. Todo se genera en este navegador.",
-   "pace": "Ritmo (más alto es más lento)"
+   "hint": "Video de 1080 × 1920, 30 cuadros por segundo. Todo se genera en este navegador.",
+   "pace": "Ritmo (más alto es más lento)",
+   "music": "Música",
+   "musicNames": {
+    "none": "Sin música",
+    "drive": "Animada",
+    "calm": "Tranquila"
+   }
   }
  }
 }

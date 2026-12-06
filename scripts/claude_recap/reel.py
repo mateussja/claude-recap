@@ -40,6 +40,7 @@ K_KEYS = ('first', 'last', 'span_days', 'active_days', 'tokens_total', 'tokens_o
           'books', 'book_pages', 'actions_per_hour', 'tokens_per_active_day', 'prompts_per_active_day')
 
 EXIT_OK, EXIT_INPUT, EXIT_CANNOT_RENDER = 0, 2, 3
+MUSIC = ('none', 'drive', 'calm')     # tracks made by the page itself with oscillators and noise: nothing to license
 
 
 def add_arguments(p):
@@ -49,6 +50,7 @@ def add_arguments(p):
     p.add_argument('--no-outro', action='store_true', help='leave out the ending with the skill name')
     p.add_argument('--seconds-per-scene', type=float, help='base length of a scene, 1.6 to 6 (default 2.8)')
     p.add_argument('--pace', type=float, help='speed of the motion, 0.7 to 2 (default 1). 1.4 makes numbers, charts and camera 40%% slower and each scene that much longer')
+    p.add_argument('--music', choices=MUSIC, help='soundtrack made by code, so free to post: drive (upbeat) or calm; default none (silent file, music added in the app)')
     p.add_argument('--name', help='name shown on the opening scene (default: the name on the cards; "" for none)')
     p.add_argument('--no-render', action='store_true', help='only write site/reel.html, the page where the person can preview and generate')
     p.add_argument('--frames', help='debug: comma-separated seconds; writes those frames as PNG instead of a video')
@@ -114,10 +116,13 @@ def resolve_options(cfg, args, data):
         pace = round(min(2.0, max(0.7, float(pace))), 2)
     except (TypeError, ValueError):
         pace = 1.0
+    music = getattr(args, 'music', None) or cfg.get('music') or 'none'
+    if music not in MUSIC:
+        return None, 'Unknown music "%s". Use one of: %s.' % (music, ', '.join(MUSIC))
     name = getattr(args, 'name', None)
     if name is None:
         name = cfg.get('name') if cfg.get('name') is not None else (data.get('meta') or {}).get('name', '')
-    return {'preset': label, 'scenes': scenes + (['outro'] if outro else []), 'outro': bool(outro), 'seconds': seconds, 'pace': pace,
+    return {'preset': label, 'scenes': scenes + (['outro'] if outro else []), 'outro': bool(outro), 'seconds': seconds, 'pace': pace, 'music': music,
             'name': str(name or '').strip(), 'fps': 30, 'presets': PRESETS}, None
 
 
@@ -160,7 +165,7 @@ def inspect_mp4(path):
     """Reads the structure of an MP4. Returns {codec, width, height, duration, samples, faststart} or raises ValueError."""
     with open(path, 'rb') as fh:
         buf = fh.read()
-    info = {'codec': None, 'width': 0, 'height': 0, 'duration': 0.0, 'samples': 0, 'faststart': False}
+    info = {'codec': None, 'width': 0, 'height': 0, 'duration': 0.0, 'samples': 0, 'faststart': False, 'audio': None}
     order = []
 
     def walk(a, b, depth):
@@ -178,10 +183,15 @@ def inspect_mp4(path):
                 info['duration'] = dur / float(ts or 1)
             elif typ == b'tkhd':
                 w, h = struct.unpack('>II', buf[a + size - 8:a + size])
-                info['width'], info['height'] = w >> 16, h >> 16
+                if w and h:                                    # the sound track has no size
+                    info['width'], info['height'] = w >> 16, h >> 16
             elif typ == b'stsd':
-                info['codec'] = buf[body + 12:body + 16].decode('ascii', 'replace')
-            elif typ == b'stsz':
+                kind = buf[body + 12:body + 16].decode('ascii', 'replace')
+                if kind in ('mp4a', 'Opus', 'opus'):
+                    info['audio'] = kind
+                else:
+                    info['codec'] = kind
+            elif typ == b'stsz' and not info['samples']:
                 info['samples'] = struct.unpack('>I', buf[body + 8:body + 12])[0]
             a += size
     walk(0, len(buf), 0)
@@ -198,6 +208,7 @@ class _Job(object):
         self.token = secrets.token_urlsafe(12)
         self.events = []
         self.video = None
+        self.audio = None
         self.pngs = []
         self.ffmpeg = None
         self.lock = threading.Lock()
@@ -243,6 +254,8 @@ def _handler(job):
                     pass
             elif what == 'video':
                 job.video = body
+            elif what == 'audio':
+                job.audio = body
             elif what == 'png':
                 name = os.path.basename((q.get('name') or ['frame.png'])[0])
                 os.makedirs(job.frames_dir, exist_ok=True)
@@ -325,6 +338,29 @@ def _drive(browser, html, query, frames_dir, timeout, log, ffmpeg_cmd=None):
     return job, final
 
 
+def _add_music(job, target, tmp):
+    """When the page could render the music but not encode it, ffmpeg adds it. Returns a note, or None when the page already did."""
+    if not job.audio:
+        return None
+    wav = os.path.join(tmp, 'music.wav')
+    with open(wav, 'wb') as fh:
+        fh.write(job.audio)
+    ffmpeg = shutil.which('ffmpeg')
+    if ffmpeg:
+        mixed = os.path.join(tmp, 'with-music.mp4')
+        cmd = [ffmpeg, '-y', '-loglevel', 'error', '-i', target, '-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', mixed]
+        try:
+            ok = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+        if ok and os.path.getsize(mixed) > 1000:
+            shutil.move(mixed, target)
+            return 'added with ffmpeg'
+    keep = os.path.splitext(target)[0] + '-music.wav'
+    shutil.move(wav, keep)
+    return 'this browser cannot put sound in the file and ffmpeg is not installed. The track is next to the video, to add in any editor: ' + keep
+
+
 def run(args):
     def log(*a):
         print(*a, flush=True)
@@ -350,7 +386,8 @@ def run(args):
     with open(page, encoding='utf-8') as fh:
         html = fh.read()
     shows_names = 'projects' in opts['scenes']
-    log('claude-recap reel: preset %s, language %s, %s' % (opts['preset'], lang, 'WITH project names' if shows_names else 'no project names'))
+    log('claude-recap reel: preset %s, language %s, %s%s' % (opts['preset'], lang, 'WITH project names' if shows_names else 'no project names',
+                                                         '' if opts['music'] == 'none' else ', music "%s"' % opts['music']))
     log('  scenes asked: ' + ', '.join(opts['scenes']))
     log('Page    %s  (opens in any browser: preview, pick scenes, generate)' % page)
     if args.no_render:
@@ -363,7 +400,7 @@ def run(args):
         return EXIT_CANNOT_RENDER
     reel_dir = os.path.join(out, 'reel')
     os.makedirs(reel_dir, exist_ok=True)
-    stem = os.path.join(reel_dir, 'claude-recap-reel-%s' % opts['preset'])
+    stem = os.path.join(reel_dir, 'claude-recap-reel-%s%s' % (opts['preset'], '' if opts['music'] == 'none' else '-' + opts['music']))
 
     if args.frames:
         fdir = os.path.join(reel_dir, 'frames')
@@ -405,6 +442,7 @@ def run(args):
         poster = os.path.join(tmp, 'poster.png')
         if os.path.isfile(poster):
             shutil.move(poster, stem + '.png')
+        music_note = _add_music(job, target, tmp) if opts['music'] != 'none' else None
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -432,6 +470,8 @@ def run(args):
         log('  left out for lack of data: ' + ', '.join(left))
     for p in problems:
         log('  PROBLEM ' + p)
+    if opts['music'] != 'none':
+        log('  music: ' + (music_note or '"%s", an original track made by code (free to post)' % opts['music']) if info['audio'] or music_note else '  music: not added, the browser did not produce it')
     log('Video   ' + target)
     if os.path.isfile(stem + '.png'):
         log('Poster  ' + stem + '.png  (one frame, to look at before showing the video)')

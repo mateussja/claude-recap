@@ -1,6 +1,6 @@
 # Reel
 
-A vertical video of the recap for Instagram Reels, TikTok or Shorts: 1080 × 1920, 30 frames per second, H.264 MP4, no audio. Each scene shows one number with a 3D chart, in the same colors and typefaces as the cards. The page that draws it also works as a player where the person previews, picks scenes and generates the file.
+A vertical video of the recap for Instagram Reels, TikTok or Shorts: 1080 × 1920, 30 frames per second, H.264 MP4, silent unless you ask for the built-in music. Each scene shows one number with a 3D chart, in the same colors and typefaces as the cards. The page that draws it also works as a player where the person previews, picks scenes and generates the file.
 
 Run it after `recap.py run` has built the data.
 
@@ -67,7 +67,7 @@ Order is fixed. A scene whose data does not exist is skipped, and the command sa
 | `value` | API list-price value | Claude Code |
 | `records` | Best day in tokens and prompts, longest streak, parallel sessions | Any source |
 | `summary` | Six headline numbers on one screen | Any source |
-| `outro` | Ending: 3D spark, "claude-recap", the word "skill" and the repository address | |
+| `outro` | Ending: 3D spark, "claude-recap" and the prompt that starts the skill, typed into a message box | |
 
 ## Length and pace
 
@@ -79,14 +79,24 @@ When the recap was built with `"timeline": false` (see "Totals only" in `SKILL.m
 
 ## The ending
 
-By default the video closes with about four seconds of the claude-recap mark and `github.com/mateussja/claude-recap`, so people who watch it can make their own. Keep it unless the person asks otherwise; it is their video, and `--no-outro` or `"outro": false` removes it without any other change.
+By default the video closes with about seven seconds: the claude-recap mark, the name of the skill, then a message box where the prompt that starts it is typed (`Build my Claude recap with github.com/mateussja/claude-recap`, in the language of the video) and sent. People who watch it can copy that line into their own Claude. Keep it unless the person asks otherwise; it is their video, and `--no-outro` or `"outro": false` removes it without any other change.
+
+## Music
+
+The file is silent by default, and most people add a song in the Instagram or TikTok editor, which also helps reach. When the person wants the video to come with sound, `--music drive` (upbeat, 104 beats per minute) or `--music calm` (84 beats per minute) adds a soundtrack. The page builds it itself from oscillators and noise, so it is original and free to post anywhere. It follows the video: the beat starts on the first cut, a soft sweep leads into every scene, keys click while the prompt is typed and a chime marks the send.
+
+| Flag | `config.json` → `reel` | Meaning |
+|---|---|---|
+| `--music drive\|calm\|none` | `"music"` | Built-in soundtrack. With music the file name ends in `-drive` or `-calm`, so versions sit side by side |
+
+You cannot hear the result. Say so, offer both styles, and let the person choose by ear. Sound is encoded by the browser (AAC); where the browser cannot, `ffmpeg` adds it when installed, and otherwise the track is written as a `.wav` next to the video.
 
 ## Language
 
 On-screen text follows the language of the recap (`meta.lang` in `data/data.json`). Portuguese, English and Spanish ship in `assets/reel-locales.json`. For any other language, translate the strings and put them under the key `"reel"` of `locale.json` in the output folder, using the `"en"` block of `assets/reel-locales.json` as the template. Anything you leave out stays in English. Keep `{placeholders}` as they are; a `|` separates singular from plural.
 
 ```json
-{"reel": {"brand": "Mon année avec Claude", "tokens": {"label": "Tokens traités"}, "outro": {"made": "fait avec la skill", "cta": "Créez votre propre récap"}}}
+{"reel": {"brand": "Mon année avec Claude", "tokens": {"label": "Tokens traités"}, "outro": {"made": "fait avec la skill", "ask": "Demandez à votre Claude", "prompt": "Crée mon récap Claude avec {link}", "where": "Fonctionne dans Claude Code"}}}
 ```
 
 Numbers and month names: set `months`, `dateOrder` (`"dm"` or `"md"`), `hour12` and the `units` block for the language.
@@ -95,7 +105,7 @@ Numbers and month names: set `months`, `dateOrder` (`"dm"` or `"md"`), `hour12` 
 
 Read `reel/claude-recap-reel-<preset>.png`. For a closer check, `--frames 2,6,12,20,30` writes single frames you can read one by one. Text is fitted to its area by measuring, and important content stays out of the top 250 px and bottom 320 px that the Instagram interface covers. If something still looks wrong, shorten the name or drop the scene.
 
-Then tell the person where the MP4 is, how long it runs and which scenes it has. The file has no audio: music is added in the Instagram or TikTok editor.
+Then tell the person where the MP4 is, how long it runs, which scenes it has and whether it carries music.
 
 ## The page
 

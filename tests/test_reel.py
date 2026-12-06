@@ -132,6 +132,14 @@ class Options(unittest.TestCase):
         self.assertEqual(reel.resolve_options(None, ns(pace=9), make_data())[0]['pace'], 2.0)
         self.assertEqual(reel.resolve_options({'pace': 'fast'}, ns(), make_data())[0]['pace'], 1.0)
 
+    def test_music_is_off_unless_asked(self):
+        self.assertEqual(reel.resolve_options(None, ns(), make_data())[0]['music'], 'none')
+        self.assertEqual(reel.resolve_options({'music': 'calm'}, ns(), make_data())[0]['music'], 'calm')
+        self.assertEqual(reel.resolve_options({'music': 'calm'}, ns(music='drive'), make_data())[0]['music'], 'drive')
+        o, err = reel.resolve_options({'music': 'polka'}, ns(), make_data())
+        self.assertIsNone(o)
+        self.assertIn('polka', err)
+
     def test_comparisons_scene_is_in_the_long_presets(self):
         self.assertIn('scale', reel.PRESETS['numbers'])
         self.assertIn('scale', reel.PRESETS['full'])
@@ -171,7 +179,7 @@ class Locales(unittest.TestCase):
             loc = reel.load_locale('fr', d)
             self.assertEqual(loc['outro']['made'], 'fait avec la skill')
             self.assertEqual(loc['tokens']['label'], 'Tokens traités')
-            self.assertEqual(loc['outro']['cta'], 'Make your own recap')        # untouched strings fall back to English
+            self.assertEqual(loc['outro']['where'], 'Works in Claude Code')        # untouched strings fall back to English
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
@@ -269,6 +277,22 @@ class Render(unittest.TestCase):
         self.assertAlmostEqual(info['duration'], 1.52, delta=0.2)
         self.assertGreaterEqual(info['samples'], 40)
         self.assertTrue(os.path.isfile(os.path.join(self.out, 'reel', 'claude-recap-reel-custom.png')))
+        self.assertIsNone(info['audio'])
+
+    def test_video_with_music_and_the_typed_ending(self):
+        p = cli('--out', self.out, '--scenes', 'intro,tokens', '--seconds-per-scene', '1.6', '--music', 'drive')
+        if p.returncode == reel.EXIT_CANNOT_RENDER:
+            self.skipTest('no H.264 encoder reachable here: ' + p.stdout[-200:])
+        self.assertIn('REEL BUILT', p.stdout, p.stdout + p.stderr)
+        self.assertNotIn('PROBLEM', p.stdout)
+        path = os.path.join(self.out, 'reel', 'claude-recap-reel-custom-drive.mp4')
+        info = reel.inspect_mp4(path)
+        self.assertEqual((info['codec'], info['width'], info['height']), ('avc1', 1080, 1920))
+        self.assertGreater(info['duration'], 8)                       # two scenes and the ending with the prompt
+        if info['audio'] is None:                                     # no AAC encoder in this browser and no ffmpeg: the track sits beside the video
+            self.assertTrue(os.path.isfile(os.path.join(self.out, 'reel', 'claude-recap-reel-custom-drive-music.wav')), p.stdout)
+        else:
+            self.assertEqual(info['audio'], 'mp4a')
 
 
 if __name__ == '__main__':

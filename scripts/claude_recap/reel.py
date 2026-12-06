@@ -119,7 +119,7 @@ def slim(data, scenes):
     k = data.get('k') or {}
     meta = data.get('meta') or {}
     return {
-        'meta': {x: meta.get(x) for x in ('lang', 'name', 'label', 'single_year', 'link')},
+        'meta': {x: meta.get(x) for x in ('lang', 'name', 'label', 'single_year', 'link', 'timeline')},
         'k': {x: k.get(x) for x in K_KEYS},
         'days': [{x: d.get(x, 0) for x in ('date', 'tokens', 'hours', 'prompts', 'activity', 'active', 'prs_opened')} for d in data.get('days') or []],
         'months': [{'month': m.get('month'), 'prompts': m.get('prompts', 0)} for m in data.get('months') or []],

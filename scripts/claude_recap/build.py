@@ -23,6 +23,7 @@ DEFAULT_CONFIG = {
     'words': [],                        # words for the "most frequent" list; empty means automatic
     'paid': None,                       # {"amount": 1200, "currency": "US$", "note": "12 invoices"}
     'skip_cards': [],                   # card ids to leave out
+    'timeline': True,                   # false: totals only. No chart along the calendar, no months card, no note on the period a source covers
     'extra_dirs': [],                   # other folders with Claude Code transcripts (.jsonl)
     'export_paths': [],                 # claude.ai export zips, folders or manifest
     'github': True,                     # False skips the pull request lookup
@@ -34,6 +35,7 @@ NAME_POLICIES = ('projects_card', 'all_cards', 'anonymous')
 HIDDEN_PROJECTS = {'~', 'tmp', 'Cowork', '?'}
 
 # The story, in order. Extras are single-number posters and alternate versions: same folder, after the story.
+LATE_HISTORY_DAYS = 14           # Claude Code history starting later than this after the period earns a note in the build summary
 CARD_ORDER = ['cover', 'tokens', 'conversations', 'prompts', 'projects', 'calendar', 'clock', 'hours', 'models', 'tools',
               'prs', 'months', 'peak', 'records', 'words', 'scale', 'value', 'numbers', 'summary']
 EXTRA_ORDER = ['poster-tokens', 'poster-prompts', 'poster-hours', 'poster-prs', 'poster-days', 'poster-streak', 'poster-words', 'projects-anon']
@@ -453,6 +455,14 @@ def compute(raw, cfg, today=None, strings=None, lang='en'):
     skip = set(cfg.get('skip_cards') or [])
     for cid in skip & set(CARD_ORDER + EXTRA_ORDER):
         why[cid] = 'left out by skip_cards in config.json'
+    # Charts along the calendar are the person's choice. When Claude Code history starts well after the period does,
+    # the early months look thin next to the later ones; the build says so and "timeline": false swaps those charts for totals.
+    code_start = K.get('tokens_first') or K.get('code_first')
+    late_days = (date.fromisoformat(code_start) - first).days if code_start else 0
+    timeline = cfg.get('timeline') not in (False, 'off')
+    if not timeline and checks['months'] and 'months' not in skip:
+        why['months'] = 'calendar charts are off ("timeline": false in config.json)'
+        skip = skip | {'months'}
     cards = [c for c in CARD_ORDER if checks[c] and c not in skip]
     extras = [c for c in EXTRA_ORDER if checks[c] and c not in skip]
     if 'projects' not in cards and 'projects-anon' in extras:
@@ -468,7 +478,8 @@ def compute(raw, cfg, today=None, strings=None, lang='en'):
                 continue
             repos.append({'repo': name, 'prs': r['prs']})
     return {
-        'meta': {'lang': lang, 'name': str(cfg.get('name') or '').strip(), 'label': label, 'single_year': single_year, 'names': policy,
+        'meta': {'lang': lang, 'name': str(cfg.get('name') or '').strip(), 'label': label, 'single_year': single_year, 'names': policy, 'timeline': timeline,
+                 'history_late_days': late_days,
                  'link': LINK, 'version': __version__, 'generated': raw.get('generated'), 'utc_offset_min': raw.get('utc_offset_min')},
         'cards': cards, 'extras': extras, 'skipped': why, 'k': K, 'days': days, 'months': list(MM.values()), 'models': models,
         'families': [{'family': k, 'tokens': v} for k, v in fam_tok.most_common()],

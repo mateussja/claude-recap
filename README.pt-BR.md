@@ -145,6 +145,7 @@ Instalação como plugin do Claude Code, alternativa ao clone:
 | `words` | Palavras da lista "mais frequentes"; vazio usa a seleção automática |
 | `paid` | `{"amount": 1200, "currency": "R$", "note": "em 12 faturas"}` para o cartão de valor na API |
 | `skip_cards` | Ids de cartão a deixar de fora |
+| `timeline` | `true` (padrão) ou `false`: só totais, sem gráfico ao longo do calendário, sem cartão de Meses e sem nota sobre as datas que cada fonte cobre. Serve para quando parte do histórico não existe mais e os primeiros meses ficariam pequenos |
 | `extra_dirs` | Outras pastas com transcripts do Claude Code, como a cópia de um computador antigo |
 | `export_paths` | Arquivos ou pastas do export fora de Downloads |
 | `github` | `false` pula a consulta de pull requests |

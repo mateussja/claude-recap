@@ -281,6 +281,46 @@ class NamesAndLanguages(Scenario):
         self.assertEqual(sorted(k for k in used if not k.endswith('.') and k not in base), [])
 
 
+class TotalsOnly(Scenario):
+    """Claude Code history shorter than the claude.ai export: charts along the calendar are the person's choice."""
+    opts = {'lang': 'pt', 'days': 120, 'code_days': 40, 'seed': 21}
+
+    def build(self, *args):
+        p = run_cli(self.dir, 'build', '--out', self.out, *(list(args) + ([] if BROWSER else ['--no-render'])))
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        with open(os.path.join(self.out, 'data', 'data.json'), encoding='utf-8') as fh:
+            data = json.load(fh)
+        with open(os.path.join(self.out, 'site', 'index.html'), encoding='utf-8') as fh:
+            return p.stdout, data, fh.read()
+
+    def test_default_keeps_the_charts_and_says_history_starts_late(self):
+        self.assertEqual(self.proc.returncode, 0, self.proc.stdout + self.proc.stderr)
+        self.assertIn('months', self.data['cards'])
+        self.assertTrue(self.data['meta']['timeline'])
+        self.assertGreater(self.data['meta']['history_late_days'], 30)
+        self.assertIn('NOTE Claude Code history starts', self.proc.stdout)
+
+    def test_off_shows_totals_only_and_on_brings_the_charts_back(self):
+        out, d, page = self.build('--timeline', 'off')
+        self.assertFalse(d['meta']['timeline'])
+        self.assertNotIn('months', d['cards'])
+        self.assertIn('months', d['skipped'])
+        self.assertIn('calendar charts: off', out)
+        self.assertNotIn('NOTE Claude Code history', out)
+        self.assertNotIn('PROBLEM Card', out)
+        self.assertRegex(page, r'"timeline":\s*false')
+        self.assertIs(build.load_config(self.out)['timeline'], False)
+        p = run_cli(self.dir, 'reel', '--out', self.out, '--no-render')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        with open(os.path.join(self.out, 'site', 'reel.html'), encoding='utf-8') as fh:
+            self.assertRegex(fh.read(), r'"timeline":\s*false')
+        out, d, page = self.build('--timeline', 'on')
+        self.assertIn('months', d['cards'])
+        self.assertRegex(page, r'"timeline":\s*true')
+        self.assertIs(build.load_config(self.out)['timeline'], True)
+        self.assertNotIn('PROBLEM Card', out)
+
+
 class Ledger(unittest.TestCase):
     def test_days_survive_transcript_cleanup(self):
         d = tempfile.mkdtemp(prefix='recap-test-')

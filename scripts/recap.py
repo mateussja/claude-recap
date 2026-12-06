@@ -127,6 +127,10 @@ def cmd_doctor(a):
     return 0
 
 
+TIMELINE_HELP = ('charts along the calendar (tokens per day, conversations per month, activity calendar, hours per day, months card): '
+                 'on (default) or off, which shows totals only')
+
+
 def do_build(out, raw, cfg, no_render, today=None):
     lang = build.pick_lang(cfg, raw, discover.system_language())
     strings, source = build.load_strings(lang, out)
@@ -176,6 +180,12 @@ def do_build(out, raw, cfg, no_render, today=None):
         ' (only on: %s)' % ', '.join(rv['cards_that_print_real_project_names']) if rv['real_project_names_printed'] else ''))
     if rv['repos_printed']:
         say('  repository names printed: ' + ', '.join(rv['repos_printed']))
+    m, late = data['meta'], data['meta']['history_late_days']
+    if not m['timeline']:
+        say('  calendar charts: off ("timeline": false). Totals only: no chart along the calendar, no months card. `--timeline on` brings them back.')
+    elif late > build.LATE_HISTORY_DAYS:
+        say('  NOTE Claude Code history starts %s, %d days after the period does (%s): charts along the calendar look thin before that date. '
+            'Tell the person and let them choose; `build --timeline off` makes totals-only cards.' % (k['tokens_first'] or k['code_first'], late, k['first']))
     say('  words on card%s: %s' % (' (automatic, curate them)' if not k['words_curated'] else '', ', '.join(w['word'] for w in data['words']) or '(none)'))
     if source.startswith('en (no built-in'):
         say('  NOTE card text is in English: no translation shipped for "%s". Translate assets/locales/en.json into <out>/locale.json and run build (see SKILL.md, "Language").' % lang)
@@ -194,6 +204,11 @@ def do_build(out, raw, cfg, no_render, today=None):
     return 1 if any(p.startswith('Card') for p in problems) else 0
 
 
+def _set_timeline(cfg, value):
+    if value:
+        cfg['timeline'] = value == 'on'
+
+
 def cmd_run(a):
     out = os.path.abspath(os.path.expanduser(a.out))
     cfg = build.load_config(out)
@@ -203,6 +218,7 @@ def cmd_run(a):
         cfg['lang'] = a.lang
     if a.names:
         cfg['project_names'] = a.names
+    _set_timeline(cfg, a.timeline)
     for p in a.extra_dir or []:
         if p not in cfg['extra_dirs']:
             cfg['extra_dirs'].append(p)
@@ -233,7 +249,11 @@ def cmd_build(a):
     except OSError:
         say('No data yet in %s. Run `recap.py run` first.' % out)
         return 2
-    return do_build(out, raw, build.load_config(out), a.no_render, date.fromisoformat(raw['period']['end']))
+    cfg = build.load_config(out)
+    if a.timeline:
+        _set_timeline(cfg, a.timeline)
+        build.save_config(out, cfg)
+    return do_build(out, raw, cfg, a.no_render, date.fromisoformat(raw['period']['end']))
 
 
 def cmd_fetch(a):
@@ -311,11 +331,13 @@ def main(argv=None):
     p.add_argument('--lang', help="language of the cards: a code such as pt-BR, en, es, fr, de, ja; 'auto' guesses")
     p.add_argument('--names', choices=list(build.NAME_POLICIES), help='where real project names may appear (default: projects_card)')
     p.add_argument('--no-github', action='store_true')
+    p.add_argument('--timeline', choices=['on', 'off'], help=TIMELINE_HELP)
     p.add_argument('--no-render', action='store_true', help='build the page only, no PNG images')
     p.add_argument('--prs-file', help=argparse.SUPPRESS)
     p.add_argument('--today', help=argparse.SUPPRESS)
     p = sub.add_parser('build', help='rebuild after editing config.json')
     p.add_argument('--out', default=DEFAULT_OUT)
+    p.add_argument('--timeline', choices=['on', 'off'], help=TIMELINE_HELP)
     p.add_argument('--no-render', action='store_true')
     p = sub.add_parser('fetch-export', help='open the needed links of an export manifest')
     p.add_argument('manifest', nargs='?')

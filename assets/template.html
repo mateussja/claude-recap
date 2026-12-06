@@ -126,6 +126,9 @@ body.export .prog,body.export .tap,body.export .ctl,body.export .grid,body.expor
 .calstat{min-width:0}
 .calstat b{display:block;font-family:var(--serif);font-weight:500;font-size:104px;letter-spacing:-.04em;line-height:.9;white-space:nowrap}
 .calstat span{display:block;font-size:24px;font-weight:600;line-height:1.25;margin-top:10px;opacity:.8}
+.daygrid{display:grid;margin-top:50px}
+.daygrid i{display:block;aspect-ratio:1;border-radius:22%}
+.calrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px;margin-top:44px}
 .cleg{display:flex;align-items:center;gap:10px;font-size:25px;font-weight:600;margin-top:30px}
 .cleg i{width:24px;height:24px;border-radius:6px;display:block}
 .cleg span{opacity:.7}
@@ -140,6 +143,8 @@ body.export .prog,body.export .tap,body.export .ctl,body.export .grid,body.expor
 .recs{display:flex;flex-direction:column;margin-top:40px;flex:1;justify-content:space-between}
 .recs.few{justify-content:flex-start}
 .recs.few .rc{padding:44px 0}
+.recs.mid{flex:none;justify-content:flex-start}
+.recs.mid .rc{padding:28px 0;grid-template-columns:300px minmax(0,1fr)}
 .rc{display:grid;grid-template-columns:420px minmax(0,1fr);align-items:center;column-gap:26px;padding:16px 0;border-top:2px solid color-mix(in srgb,var(--fg) 22%,transparent)}
 .rc b{font-family:var(--serif);font-weight:500;font-size:124px;letter-spacing:-.045em;line-height:.9;color:var(--ac);white-space:nowrap;min-width:0}
 .rc span{font-size:38px;font-weight:600;line-height:1.15;letter-spacing:-.01em}
@@ -283,6 +288,8 @@ const FAMCOL = {opus: ['#D97757', '#EBA78F', '#B8512F', '#F3C9B8', '#8E3A1E'], s
 (() => { const seen = {}; D.models.forEach(m => { const pal = FAMCOL[m.family] || FAMCOL.other, i = seen[m.family] || 0; m.col = pal[i % pal.length]; seen[m.family] = i + 1; }); })();
 const lum = h => { const v = parseInt(h.slice(1), 16); return (.299 * (v >> 16) + .587 * ((v >> 8) & 255) + .114 * (v & 255)) / 255; };
 const PROJ = D.projects.filter(p => p.tokens > 0);
+/* Totals only: no chart along the calendar and no note on the period a source covers (config "timeline": false). */
+const TOT = M.timeline === false;
 
 function sparkPath(R, n = 12, seed = 11) {
   let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -374,16 +381,22 @@ const ALL = [
   const X = i => i / Math.max(1, days.length - 1) * W, Y = v => Tp + (H - Tp - B) * (1 - v / mx);
   const line = days.map((d, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(d.tokens).toFixed(1)).join('');
   const pk = days.findIndex(d => d.tokens === mx), left = X(pk) > W * .45, hp = heroParts(K.tokens_total);
-  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T('tokAria')}"><defs><linearGradient id="gt" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${C.clay}" stop-opacity=".7"/><stop offset="1" stop-color="${C.clay}" stop-opacity=".04"/></linearGradient></defs>
+  const ranked = () => {
+    const ds = D.days.filter(d => d.tokens > 0).sort((a, b) => b.tokens - a.tokens), bw = W / Math.max(1, ds.length), w = Math.max(2, Math.min(bw * .72, 44)), base = H - 8;
+    const bars = ds.map((d, i) => { const h = Math.max(3, (base - Tp) * d.tokens / mx); return `<rect x="${(i * bw + (bw - w) / 2).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(w / 2, 6).toFixed(1)}" fill="${i ? C.clay : C.ivory}"/>`; }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T('tokSorted')}"><g class="rv">${bars}</g><text x="0" y="${Tp - 24}" font-size="28">${ds.length ? T('tokRec', {v: big(mx), d: dl(ds[0].date)}) : ''}</text></svg>`;
+  };
+  const svg = TOT ? ranked() : `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T('tokAria')}"><defs><linearGradient id="gt" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${C.clay}" stop-opacity=".7"/><stop offset="1" stop-color="${C.clay}" stop-opacity=".04"/></linearGradient></defs>
   <g class="rv"><path d="${line}L${W},${H - B}L0,${H - B}Z" fill="url(#gt)"/><path d="${line}" fill="none" stroke="${C.clay}" stroke-width="4" stroke-linejoin="round"/></g>
   <line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="${C.ivory}" stroke-opacity=".25" stroke-width="2"/>
   <circle class="pop" cx="${X(pk).toFixed(1)}" cy="${Y(mx).toFixed(1)}" r="11" fill="${C.ivory}"/>
   <text x="${(X(pk) + (left ? -22 : 22)).toFixed(1)}" y="${(Y(mx) + 9).toFixed(1)}" font-size="28" text-anchor="${left ? 'end' : 'start'}">${T('tokRec', {v: big(mx), d: dl(days[pk].date)})}</text>${monthTicks(days, X, H - 8, .6)}</svg>`;
   return brand(C.clay) + `<div class="body"><div class="lbl">${T('tokLbl')}</div>
   <div class="hero tight" style="--hs:340px"><span class="num ac">${hp.num}</span><span class="unit">${hp.unit}</span></div>
-  <div class="chart" style="margin-top:36px">${svg}</div>
+  ${TOT ? `<div class="lbl2" style="margin-top:40px">${T('tokSorted')}</div>` : ''}
+  <div class="chart" style="margin-top:${TOT ? 0 : 36}px">${svg}</div>
   <div class="row3" style="margin-top:44px">${stat(nf(K.cache_hit_pct, 1) + '%', T('tokCache'))}${stat(big(K.tokens_output), T('tokOut'))}${stat(nf(K.models_used), T('tokModels', {n: K.models_used}))}</div>
-  <div class="sp"></div><div class="note">${T('tokNote', {a: dl(K.tokens_first), b: dl(K.last)})}</div></div>` + foot();
+  <div class="sp"></div><div class="note">${TOT ? T('tokNoteTotals') : T('tokNote', {a: dl(K.tokens_first), b: dl(K.last)})}</div></div>` + foot();
 }},
 {id: 'conversations', bg: C.clay, fg: C.ink, ac: C.ivory, html() {
   const parts = [['Claude Code', K.sessions_code, C.ink], ['claude.ai', K.chat_convs, C.ivory], ['Claude Design', K.design_chats, C.manilla]].filter(p => p[1] > 0);
@@ -398,6 +411,19 @@ const ALL = [
   const c0 = K.tokens_first || K.code_first, note = K.chat_first && c0 && K.chat_first < c0 ? T('convBoth', {a: dl(dayBefore(c0)), b: dl(c0)})
     : !K.chat_convs && !K.design_chats ? T('convCode') : !K.sessions_code ? T('convChat') : T('convAll');
   const hp = heroParts(K.conversations);
+  if (TOT) {
+    const tc = p => p[2] === C.ink ? C.ivory : C.ink, R = [], pd = K.conversations / Math.max(1, K.active_days), pc = K.prompts / Math.max(1, K.conversations);
+    R.push([nf(pd, pd < 10 ? 1 : 0), T('convPerDay'), T('convPerDaySub', {v: nf(K.conversations), n: nf(K.active_days)})]);
+    if (K.record_convs >= 2) R.push([nf(K.record_convs), T('convRecord'), dl(K.record_convs_day)]);
+    if (pc >= 1) R.push([nf(pc, pc < 10 ? 1 : 0), T('convPrompts'), T('convPromptsSub', {v: nf(K.prompts), n: nf(K.conversations)})]);
+    const flat = !K.chat_convs && !K.design_chats ? T('convCodeTotals') : !K.sessions_code ? T('convChat') : T('convAll');
+    return brand(C.ink) + `<div class="body"><div class="lbl">${T('convLbl')}</div>
+  <div class="hero"><span class="num ac">${hp.num}</span>${hp.unit ? `<span class="unit">${hp.unit}</span>` : ''}</div>
+  <div class="stack" style="margin-top:30px;flex:none">${parts.map((p, i) => `<i class="gx" style="--j:${i};flex:${Math.max(p[1], K.conversations * .012)} 1 0;background:${p[2]};color:${tc(p)}">${p[1] / K.conversations > .2 ? p[0] : ''}</i>`).join('')}</div>
+  <div class="leg">${parts.map(p => `<span><i style="background:${p[2]}"></i>${p[0]} <em>${nf(p[1])}</em></span>`).join('')}</div>
+  <div class="recs mid" style="margin-top:50px">${R.map(rcRow).join('')}</div>
+  <div class="sp"></div><div class="note">${flat}</div></div>` + foot();
+  }
   return brand(C.ink) + `<div class="body"><div class="lbl">${T('convLbl')}</div>
   <div class="hero"><span class="num ac">${hp.num}</span>${hp.unit ? `<span class="unit">${hp.unit}</span>` : ''}</div>
   <div class="split">${parts.map((p, i) => `<i class="gx" style="--j:${i};flex:${p[1]} 1 0;background:${p[2]}"></i>`).join('')}</div>
@@ -447,8 +473,26 @@ const ALL = [
     }
     blocks += `<div class="mo"><h4>${MONS[mm - 1]}</h4><div class="g">${cells}</div></div>`;
   });
-  if (inGrid) blocks += `<div class="calstat"><b>${nf(K.streak_best)}</b><span>${streakSub()}</span></div>
+  const streaks = `<div class="calstat"><b>${nf(K.streak_best)}</b><span>${streakSub()}</span></div>
   <div class="calstat"><b>${nf(K.streak_current)}</b><span>${T('calCur', {n: K.streak_current})}</span></div>`;
+  if (TOT) {
+    /* every day of the period as one square, most intense first, days without activity last: no calendar order */
+    const acts = D.days.filter(d => d.active).sort((a, b) => b.activity - a.activity), total = Math.max(K.span_days, acts.length), GW = 912, GH = 540;
+    let cols = 1, cs = 110, gap = 10;
+    for (; cols <= 90; cols++) {
+      const c0 = GW / cols; gap = c0 > 44 ? 10 : c0 > 28 ? 8 : c0 > 18 ? 5 : 3; cs = Math.min(110, (GW - gap * (cols - 1)) / cols);
+      const rows = Math.ceil(total / cols); if (rows * cs + (rows - 1) * gap <= GH) break;
+    }
+    let cells = '';
+    for (let i = 0; i < total; i++) cells += `<i style="background:${LV[acts[i] ? level(acts[i]) : 0]}"></i>`;
+    return brand(C.clay) + `<div class="body"><div class="lbl">${T('calLbl')}</div>
+  <div class="hero tight"><span class="num">${nf(K.active_days)}</span><span class="unit">${T('calOf', {n: nf(K.span_days)})}</span></div>
+  <div class="daygrid" style="grid-template-columns:repeat(${cols},${cs.toFixed(2)}px);gap:${gap}px">${cells}</div>
+  <div class="cleg"><span>${T('less')}</span>${LV.map(c => `<i style="background:${c}"></i>`).join('')}<span>${T('more')}</span></div>
+  <div class="calrow">${streaks}</div>
+  <div class="sp"></div><div class="note">${T('calSorted')} ${T(K.prs_total > 0 ? 'calNotePrs' : 'calNote')}</div></div>` + foot();
+  }
+  if (inGrid) blocks += streaks;
   return brand(C.clay) + `<div class="body"><div class="lbl">${T('calLbl')}</div>
   <div class="hero tight"${inGrid ? '' : ' style="--hs:220px"'}><span class="num">${nf(K.active_days)}</span><span class="unit">${T('calOf', {n: nf(K.span_days)})}</span></div>
   <div class="cal${bigCells ? ' big' : ''}">${blocks}</div>
@@ -484,10 +528,22 @@ const ALL = [
     bars += `<rect x="${x.toFixed(1)}" y="${(mid - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${(w / 2).toFixed(1)}" fill="${d.hours === mx ? C.clay : C.ink}"/>`;
   });
   const third = K.max_concurrent >= 2 ? stat(nf(K.max_concurrent), T('hrsConc', {d: dl(K.max_concurrent_at)})) : stat(nf(K.sessions_code), T('hrsSess'));
+  const byWeekday = () => {
+    const hw = [0, 0, 0, 0, 0, 0, 0], Hh = 380, Tp = 50, B = 52, cw = W / 7;
+    D.days.forEach(d => { if (d.hours > 0) hw[(new Date(d.date + 'T00:00:00Z').getUTCDay() + 6) % 7] += d.hours; });
+    const top = Math.max(...hw) || 1;
+    return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${T('hrsWeek')}">` + hw.map((v, i) => {
+      const h = Math.max(6, (Hh - Tp - B) * v / top), x = i * cw + 14, y = Hh - B - h;
+      return `<rect class="gy" style="--j:${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(cw - 28).toFixed(1)}" height="${h.toFixed(1)}" rx="12" fill="${v === top ? C.clay : C.ink}"/>
+      <text x="${(x + (cw - 28) / 2).toFixed(1)}" y="${(y - 14).toFixed(1)}" font-size="26" text-anchor="middle">${nf(v < 10 ? Math.round(v * 10) / 10 : Math.round(v), v < 10 && v % 1 ? 1 : 0)} h</text>
+      <text x="${(x + (cw - 28) / 2).toFixed(1)}" y="${Hh - 10}" font-size="27" text-anchor="middle" opacity=".75">${esc(WDS[i])}</text>`;
+    }).join('') + '</svg>';
+  };
   return brand(C.clay) + `<div class="body"><div class="lbl">${T('hrsLbl')}</div>
   <div class="hero tight"><span class="num ac">${nf(K.hours_active)}</span><span class="unit">${T('hrsUnit')}</span></div>
   <div class="lead" style="margin-top:22px">${T('hrsLead', {d: nf(K.hours_days_equiv, 1)})}</div>
-  <div class="chart" style="margin-top:44px"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T('hrsAria')}"><g class="rv">${bars}</g>${monthTicks(days, i => i * bw, H - 6, .6)}</svg></div>
+  ${TOT ? `<div class="lbl2" style="margin-top:50px">${T('hrsWeek')}</div><div class="chart" style="margin-top:14px">${byWeekday()}</div>`
+    : `<div class="chart" style="margin-top:44px"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T('hrsAria')}"><g class="rv">${bars}</g>${monthTicks(days, i => i * bw, H - 6, .6)}</svg></div>`}
   <div class="row3" style="margin-top:40px">${stat(nf(K.hours_clock) + ' h', T('hrsClock'))}${stat(nf(K.record_hours, 0) + ' h', T('hrsDay', {d: dl(K.record_hours_day)}))}${third}</div>
   <div class="sp"></div><div class="note">${T('hrsNote')}</div></div>` + foot();
 }},
@@ -569,7 +625,7 @@ const ALL = [
   if (K.record_prompts > 0) R.push([nf(K.record_prompts), T('recPrompts'), dl(K.record_prompts_day)]);
   if (K.max_concurrent >= 2) R.push([nf(K.max_concurrent), T('recConc'), dl(K.max_concurrent_at)]);
   if (K.record_convs >= 2) R.push([nf(K.record_convs), T('recConvs'), dl(K.record_convs_day)]);
-  if (K.record_month_prompts > 0 && D.months.length >= 2) R.push([nf(K.record_month_prompts), T('recMonth'), MONL[+K.record_month.slice(5) - 1]]);
+  if (!TOT && K.record_month_prompts > 0 && D.months.length >= 2) R.push([nf(K.record_month_prompts), T('recMonth'), MONL[+K.record_month.slice(5) - 1]]);
   if (R.length < 6 && K.longest_prompt_words > 0) R.push([nf(K.longest_prompt_words), T('recPrompt'), T('recPromptSub')]);
   const rows = R.slice(0, 6);
   return brand(C.ink) + `<div class="body"><div class="lbl">${T(M.single_year ? 'recLbl' : 'recLblMulti')}</div>
@@ -612,7 +668,7 @@ const ALL = [
   <div class="stack">${seg.map((s, i) => `<i class="gx" style="--j:${i};flex:${Math.max(s.v, K.cost_usd * .012)} 1 0;background:${col[i]};color:${tc[i]}">${s.v / K.cost_usd > .16 ? esc(s.n) : ''}</i>`).join('')}</div>
   <div class="leg">${seg.map((s, i) => `<span><i style="background:${col[i]}"></i>${esc(s.n)} <em>${usd(s.v)}</em></span>`).join('')}</div>
   ${lower}
-  <div class="sp"></div><div class="note">${T('valNote', {a: dl(K.tokens_first), b: dl(K.last)})}</div></div>` + foot();
+  <div class="sp"></div><div class="note">${TOT ? T('valNoteTotals') : T('valNote', {a: dl(K.tokens_first), b: dl(K.last)})}</div></div>` + foot();
 }},
 {id: 'numbers', bg: C.sky, fg: C.ink, ac: C.ivory, html() {
   const G = [[T('gConvs'), big(K.conversations)]];
@@ -638,7 +694,7 @@ const ALL = [
   const tg = D.tools.filter(t => S.tool[t.key]).slice(0, 5);
   if (cols.length < 2 && tg.length >= 3) cols.unshift(col(T('sumTools'), tg.map(t => T('tool.' + t.key))));
   if (cols.length < 2 && D.words.length >= 3) cols.push(col(T('sumWords'), D.words.slice(0, 5).map(w => w.word)));
-  if (cols.length < 2 && D.months.length >= 2) cols.push(col(T('sumMonths'), [...D.months].sort((a, b) => b.prompts - a.prompts).slice(0, 5).map(m => MONS[+m.month.slice(5) - 1] + ' · ' + nf(m.prompts))));
+  if (!TOT && cols.length < 2 && D.months.length >= 2) cols.push(col(T('sumMonths'), [...D.months].sort((a, b) => b.prompts - a.prompts).slice(0, 5).map(m => MONS[+m.month.slice(5) - 1] + ' · ' + nf(m.prompts))));
   const G = [];
   if (K.tokens_total) G.push([T('gTokens'), big(K.tokens_total)]);
   if (K.hours_active >= 1) G.push([T('gHours'), nf(K.hours_active)]);

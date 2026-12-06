@@ -19,7 +19,7 @@ def iso(dt):
 
 
 def make(root, lang='pt', days=120, end=(2026, 12, 6), seed=7, projects=('atlas', 'painel-vendas', 'site', 'api-pagamentos'),
-         with_code=True, with_export=True, with_prs=True, legacy_export=False, scale=1, busy=3):
+         with_code=True, with_export=True, with_prs=True, legacy_export=False, scale=1, busy=3, code_days=None):
     rnd = random.Random(seed)
     vocab = PT if lang == 'pt' else EN
     last = datetime(*end, 12, 0, 0)
@@ -42,7 +42,7 @@ def make(root, lang='pt', days=120, end=(2026, 12, 6), seed=7, projects=('atlas'
         return ' '.join(ws)
 
     if with_code:
-        for back in range(days):
+        for back in range(code_days or days):         # code_days < days: Claude Code history shorter than the export
             day = last - timedelta(days=back)
             if rnd.random() < 0.22 and back not in (0, 1, 2, 3, 4):
                 continue

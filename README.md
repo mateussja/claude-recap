@@ -145,6 +145,7 @@ Claude Code plugin install, as an alternative to cloning:
 | `words` | Words for the "most frequent" list; empty means automatic |
 | `paid` | `{"amount": 1200, "currency": "US$", "note": "12 invoices"}` for the API value card |
 | `skip_cards` | Card ids to leave out |
+| `timeline` | `true` (default) or `false`: totals only, with no chart along the calendar, no Months card and no note on the dates each source covers. Useful when part of the history is gone and the early months would look small |
 | `extra_dirs` | Other folders with Claude Code transcripts, such as a copy from an old computer |
 | `export_paths` | Export files or folders outside Downloads |
 | `github` | `false` skips the pull request lookup |

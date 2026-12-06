@@ -67,6 +67,10 @@ Order is fixed. A scene whose data does not exist is skipped, and the command sa
 | `summary` | Six headline numbers on one screen | Any source |
 | `outro` | Ending: 3D spark, "claude-recap", the word "skill" and the repository address | |
 
+## Totals only
+
+When the recap was built with `"timeline": false` (see "Totals only" in `SKILL.md`), the Reel follows it: the prompts scene shows bars by day of the week, the days scene shows one grid ordered by intensity and the tokens scene ranks the days from the busiest to the lightest. Nothing is drawn along the calendar.
+
 ## The ending
 
 By default the video closes with about four seconds of the claude-recap mark and `github.com/mateussja/claude-recap`, so people who watch it can make their own. Keep it unless the person asks otherwise; it is their video, and `--no-outro` or `"outro": false` removes it without any other change.

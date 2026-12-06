@@ -67,6 +67,9 @@ const OPTS = /*__OPTS__*/null;
 const L = /*__L__*/null;
 const W = 1080, H = 1920, FPS = OPTS.fps || 30, XF = 0.5;
 const K = DATA.k, M = DATA.meta, LANG = M.lang || 'en';
+/* Totals only (config "timeline": false): nothing is drawn along the calendar. */
+const TOT = M.timeline === false;
+const WDS = [...Array(7)].map((_, i) => { try { return new Intl.DateTimeFormat(LANG, {weekday: 'short', timeZone: 'UTC'}).format(new Date(Date.UTC(2024, 0, 1 + i))).replace('.', ''); } catch (e) { return ''; } });
 const C = {ivory: '#FAF9F5', ink: '#141413', clay: '#D97757', clayDeep: '#B8512F', kraft: '#D4A27F', manilla: '#EBDBBC', sky: '#6A9BCC', olive: '#788C5D', cactus: '#BCD1CA', heather: '#CBCADB', fig: '#C46686'};
 const SERIF = "Newsreader, Georgia, 'Times New Roman', serif", SANS = "'DM Sans', -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
 const SAFE = {l: 84, r: 996, t: 250, b: 1600};
@@ -405,7 +408,8 @@ SC.intro = {bg: C.ivory, fg: C.ink, ac: C.clay, w: .95, has: () => true,
 
 SC.tokens = {bg: C.ink, fg: C.ivory, ac: C.clay, w: 1.05,
   has: () => K.tokens_total > 0 && DATA.days.filter(d => d.tokens > 0).length >= 2,
-  build() { const i0 = DATA.days.findIndex(d => d.tokens > 0), vals = buckets(DATA.days.slice(Math.max(0, i0)), 64, a => Math.max(...a.map(d => d.tokens))); return {vals, mx: Math.max(...vals) || 1}; },
+  build() { const i0 = DATA.days.findIndex(d => d.tokens > 0), src = TOT ? DATA.days.filter(d => d.tokens > 0).sort((a, b) => b.tokens - a.tokens) : DATA.days.slice(Math.max(0, i0)),
+      vals = buckets(src, 64, a => Math.max(...a.map(d => d.tokens))); return {vals, mx: Math.max(...vals) || 1}; },
   gl(t, S) { const n = S.vals.length, span = 4.3, bw = span / n, cam = camera({at: [0, .75, 0], yaw: lerp(-.5, -.16, E.io2(prog(t, 0, 3.4))), pitch: .3, ppu: 178, cy: 1150});
     const items = S.vals.map((v, i) => { const g = grow(t, .3 + i / n * .8, .9), h = Math.max(.03, v / S.mx * 1.9) * g + .004; return {mesh: 'box', m: m4.trs([-span / 2 + bw * (i + .5), 0, 0], [bw * .74, h, .62]), c: hex(v === S.mx ? C.ivory : C.clay), spec: .45}; });
     return {...cam, items, light: [-.55, .8, .5], center: [0, .6, 0], radius: 3.2, amb: .72, l2: [lerp(-3, 3, prog(t, .2, 2.6)), 1.6, 1.8], l2i: .5,
@@ -415,19 +419,24 @@ SC.tokens = {bg: C.ink, fg: C.ivory, ac: C.clay, w: 1.05,
 
 SC.prompts = {bg: C.clay, fg: C.ink, ac: C.ivory, mark: C.ink, w: 1,
   has: () => K.prompts > 0,
-  build() { const ms = DATA.months.slice(-12); return {ms, mx: Math.max(...ms.map(m => m.prompts)) || 1}; },
+  build() { const wd = DATA.weekdays || [], ms = TOT ? (wd.some(v => v > 0) ? wd.map((v, i) => ({prompts: v, lab: WDS[i]})) : []) : DATA.months.slice(-12).map(m => ({prompts: m.prompts, lab: L.months[+m.month.slice(5) - 1]}));
+    return {ms, mx: Math.max(1, ...ms.map(m => m.prompts))}; },
   gl(t, S) { const n = S.ms.length, span = Math.min(4.3, n * .62), bw = span / n, cam = camera({at: [0, .8, 0], yaw: lerp(.42, .14, E.io2(prog(t, 0, 3.2))), pitch: .27, ppu: 178, cy: 1130});
     S.span = span; S.bw = bw;
     const items = S.ms.map((m, i) => { const g = grow(t, .35 + i * .06, .85), h = Math.max(.04, m.prompts / S.mx * 2.05) * g + .004; return {mesh: 'box', m: m4.trs([-span / 2 + bw * (i + .5), 0, 0], [bw * .7, h, .66]), c: hex(m.prompts === S.mx ? C.ivory : INK3), spec: .5}; });
     return {...cam, items, light: [.5, .85, .5], center: [0, .7, 0], radius: 3.2, amb: .74, l2: [lerp(3, -3, prog(t, .2, 2.6)), 1.8, 1.8], l2i: .45, ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), k: .3, rad: 4.6}}; },
   draw(ctx, t, sc, S, vp) { head(ctx, t, sc, L.prompts.label); hero(ctx, t, K.prompts, {c: sc.ac, fg: sc.fg, s: 320, y: 690});
-    if (vp) S.ms.forEach((m, i) => { const p = project(vp, [-S.span / 2 + S.bw * (i + .5), 0, .5]), a = ap(t, .5 + i * .05); text(ctx, L.months[+m.month.slice(5) - 1], p[0], p[1] + 44, {s: S.ms.length > 9 ? 22 : 26, w: 600, c: sc.fg, a: a.a * .75, al: 'center', max: Math.max(30, S.bw * 178 - 8)}); });
+    if (vp) S.ms.forEach((m, i) => { const p = project(vp, [-S.span / 2 + S.bw * (i + .5), 0, .5]), a = ap(t, .5 + i * .05); text(ctx, m.lab, p[0], p[1] + 44, {s: S.ms.length > 9 ? 22 : 26, w: 600, c: sc.fg, a: a.a * .75, al: 'center', max: Math.max(30, S.bw * 178 - 8)}); });
     caption(ctx, t, sc, [tr(L.prompts.convs, {n: nf(K.conversations), _n: K.conversations})], .95, 1540); }};
 
 SC.days = {bg: C.manilla, fg: C.ink, ac: C.clay, w: 1.1,
   has: () => DATA.days.length > 0 && K.active_days > 0,
   /* Calendar as a relief: one block per month, one tile per day, height and color by activity. */
   build() { const act = DATA.days.filter(d => d.active).map(d => d.activity).sort((a, b) => a - b), q = p => act[Math.min(act.length - 1, Math.floor(act.length * p))] || 0, th = [q(.25), q(.5), q(.8)];
+    const lvl = r => !r.active ? 0 : r.activity > th[2] ? 4 : r.activity > th[1] ? 3 : r.activity > th[0] ? 2 : 1;
+    if (TOT) { const acts = DATA.days.filter(d => d.active).sort((a, b) => b.activity - a.activity), total = Math.max(K.span_days || 0, acts.length), cols = Math.max(1, Math.ceil(Math.sqrt(total * 1.6))), rows = Math.ceil(total / cols), u = Math.min(.2, 4.4 / cols), cells = [];
+      for (let i = 0; i < total; i++) { const gx = i % cols, gz = Math.floor(i / cols); cells.push({x: (gx - cols / 2 + .5) * u, z: (gz - rows / 2 + .5) * u, o: gx + gz, lv: acts[i] ? lvl(acts[i]) : 0}); }
+      return {cells, labels: [], u, w: cols * u, d: rows * u}; }
     const by = new Map(DATA.days.map(d => [d.date, d])), months = []; let [y, m] = K.first.split('-').map(Number); const [y1, m1] = K.last.split('-').map(Number);
     while (y < y1 || (y === y1 && m <= m1)) { months.push([y, m]); if (++m > 12) { m = 1; y++; } }
     const show = months.slice(-12), n = show.length, cols = n <= 3 ? n : n <= 4 ? 2 : n <= 6 ? 3 : 4, rows = Math.ceil(n / cols), PX = 8.3, PZ = 7.6, tw = cols * PX - 1.3, td = rows * PZ - 1.6;

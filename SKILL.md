@@ -73,6 +73,7 @@ Read `data/review.json`, then send **one** message with concrete proposals, so t
 - **Project names.** Say that only the Projects card shows real names, list them (`real_project_names_printed`), and offer the options in "Project names". Mention that a version of that card without names is already in the folder.
 - **Words.** From `word_candidates`, pick exactly 9 words that sound like this person's voice: fillers, pet adjectives, verbal tics, catchphrases. Leave out names of people, companies and products, anything sensitive, and dull technical terms. Show your pick. If the candidates look like noise (mostly code or a script without spaces between words), drop the card with `skip_cards`.
 - **Paid amount (optional).** The "API value" card can show what they paid for Claude subscriptions next to the list-price value. Ask only if they want it; they tell you the number.
+- **Charts along the calendar.** Only when the build printed `NOTE Claude Code history starts ...`: say in one sentence that the charts by day and by month start thin because older Claude Code sessions are no longer on the machine, and let the person choose. Keeping them is the default. With `"timeline": false` the cards and the Reel show totals only (see "Totals only").
 - **Reel.** Offer the video and ask what goes in (see "Reel").
 - **claude.ai export.** If `doctor` found no export, say what it adds and offer the steps below. It can be merged later; it does not block delivery.
 
@@ -95,6 +96,7 @@ python3 "SKILL_DIR/scripts/recap.py" build
   "words": ["tipo", "basicamente", "bora", "capricha", "enfim", "olha", "super", "jeito", "exatamente"],
   "paid": {"amount": 1200, "currency": "US$", "note": "12 invoices"},
   "skip_cards": [],
+  "timeline": true,
   "extra_dirs": [],
   "export_paths": [],
   "github": true,
@@ -147,6 +149,19 @@ Most cards never mention a project. The person controls the rest in `config.json
 | `"hide_projects": ["x"]` | Removes the project from every card and from the rankings. |
 
 A hidden or anonymous project is treated the same way when it appears as a repository name. The extra image `projects-no-names` is always the anonymous version of the Projects card, so the person can choose at posting time without a rebuild. Nothing but the display name of a project is ever written into `site/index.html`: an anonymous or hidden project leaves no trace of its real name there.
+
+## Totals only
+
+`"timeline": false` in `config.json` (or `build --timeline off`) is for a person who does not want the recap split along the calendar, usually because one source covers less time than the others and the early months would look small. It changes the look, never the numbers: every total still counts everything that was found.
+
+- Tokens: days ranked from the busiest to the lightest, in place of the line by date.
+- Conversations: averages and the record day, in place of the bars by month.
+- Active days: one square per day of the period ordered by intensity, in place of the calendar.
+- Hours: bars by day of the week, in place of the line by date.
+- The Months card is left out, and notes stop mentioning the dates each source covers.
+- Reel: prompts by day of the week, active days as one ordered grid, tokens ranked.
+
+The pull request chart stays, because GitHub keeps the whole history. The choice belongs to the person: mention it when the build prints the note about history starting late, and do not switch it on your own.
 
 ## Reel
 

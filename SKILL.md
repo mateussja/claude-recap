@@ -118,7 +118,7 @@ Tell the person, briefly and in their language:
 - If you have a tool that publishes a private page (Claude artifacts, for example), offer to publish the whole `site/` folder (`index.html` plus `cards/`) so they can open it on the phone. Publish privately and only after a yes.
 - If export zips were used: they hold the full text of their conversations and can now be deleted from Downloads; the recap keeps working without them.
 
-Then offer "Keep history" below when `doctor` reported `cleanupPeriodDays NOT SET`.
+Then offer "Keep history" below when `doctor` listed the weekly snapshot among its next steps.
 
 ## What the person gets
 
@@ -168,10 +168,11 @@ The pull request chart stays, because GitHub keeps the whole history. The choice
 A vertical video (1080x1920, 30 fps, H.264 MP4, no audio) with 3D motion built from the same numbers. Offer it after the cards are approved.
 
 1. Ask what goes in, proposing a default. Presets:
-   - `numbers` (default, about 31 seconds): intro, tokens, prompts, days, hours, models, tools, prs, words, value, summary. No project names.
-   - `full` (about 37 seconds): adds `projects` and `records`. `projects` is the only scene that prints project names, as they appear on the cards (hidden, renamed and anonymous projects are respected).
+   - `numbers` (default, about 34 seconds): intro, tokens, prompts, days, hours, models, tools, prs, words, scale, value, summary. No project names.
+   - `full` (about 40 seconds): adds `projects` and `records`. `projects` is the only scene that prints project names, as they appear on the cards (hidden, renamed and anonymous projects are respected).
    - `short` (about 14 seconds): intro, tokens, days, summary.
    - Or an exact list, for example `--scenes intro,prompts,days,hours,words`. A scene without data is skipped and the command says which.
+   - Pace: `--pace 1.4` makes all motion 40% slower, for a person who finds the video rushed or wants it nearer one minute (see `references/reel.md`, "Length and pace").
 2. Render (about 10 seconds):
 
 ```bash
@@ -211,7 +212,18 @@ Then run `recap.py run` again, with no extra flags: `config.json` keeps every ea
 
 ## Keep history
 
-When `cleanupPeriodDays` is not set, Claude Code deletes transcripts older than 30 days, and next year's recap would cover one month. Explain this and offer to add `"cleanupPeriodDays": 400` to `~/.claude/settings.json` (keep every other key as it is). Change the file only after a yes. Independently of that, each run stores daily totals in `data/ledger.json`, so days already counted stay counted after their transcripts are deleted: running the recap again every few weeks also preserves history.
+Claude Code deletes transcripts after 30 days unless `cleanupPeriodDays` says otherwise, so next year's recap would cover one month. `recap.py snapshot` prevents that. It stores the aggregates of every complete day still on disk (tokens per model, tools, projects, hours, single-word counts; never conversation text) in `data/archive/`, and writes one summary per month, always with the same fields, in `data/months/YYYY-MM.json`. A later `run` adds the stored days to whatever is still on disk, and gets faster, because stored days are not read again.
+
+Offer to schedule it, and install only after a yes:
+
+```bash
+python3 "SKILL_DIR/scripts/recap.py" schedule             # shows exactly what would be installed, installs nothing
+python3 "SKILL_DIR/scripts/recap.py" schedule --install   # for this user only
+```
+
+The job runs `snapshot` every Monday at 10:00: a launchd agent on macOS, one crontab line on Linux, a Task Scheduler task on Windows. `schedule --remove` undoes it. It is weekly because a monthly run would reach the first days of a 31-day month after their transcripts were deleted; the summaries are still one per month. Tell the person that the job only reads their own machine, and that the output folder and this copy of the skill must stay where they are, since the job points to both. Run `snapshot` once right after installing, so the days already on disk are stored today.
+
+A person who wants no scheduled job can run `snapshot` by hand every week or two, or raise `"cleanupPeriodDays"` in `~/.claude/settings.json` (change that file only after a yes, keeping every other key). Independently of all this, each `run` stores daily totals in `data/ledger.json`.
 
 ## Problems
 

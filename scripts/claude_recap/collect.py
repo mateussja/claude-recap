@@ -6,6 +6,7 @@ No prompt, answer or file content is written anywhere.
 """
 import calendar
 import collections
+import hashlib
 import io
 import json
 import os
@@ -17,6 +18,7 @@ import time
 import zipfile
 from datetime import date, datetime, timedelta
 
+from . import archive
 from . import words as W
 
 GAP_SECONDS = 300          # pauses longer than this do not count as active time
@@ -309,6 +311,7 @@ def scan_code(files, t0, t1, home, progress=None):
                      'h': round(day_active.get(d, 0) / 3600, 2)} for d in all_days},
         'first_tokens_day': min(day_tok) if day_tok else None,
         '_words': wordc, '_sessions': set(sess_ts),
+        '_edited': {hashlib.sha1(str(p).encode('utf-8', 'replace')).hexdigest()[:12] for p in edited},   # to count distinct files across scans
     }
 
 
@@ -559,6 +562,13 @@ def scan_prs(nodes, t0, t1, login=None):
     return out
 
 
+def _mtime(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0
+
+
 def merge_ledger(path, days, start, end):
     """Keeps the highest value ever seen for each day, so days whose transcripts were cleaned up stay counted.
 
@@ -615,10 +625,28 @@ def collect(out_dir, files, claude_dirs, exports, start, end, use_github=True, p
     def progress(i, n):
         log('  transcripts: %d / %d files' % (i, n))
 
-    code = scan_code(files, t0, t1, home, progress if files else None)
+    stored = archive.inside(archive.load(out_dir), start, end)
+    if stored:
+        # Days already stored by `recap.py snapshot` come from the archive; only the remaining day ranges are read from disk.
+        oldest = archive.first_record_day(files, parse_ts, day_of)
+        parts = [c['code'] for c in stored]
+        for a, b in archive.gaps(stored, start, end):
+            if oldest is None or b < oldest:
+                continue                                          # nothing that old is left on disk
+            g0, g1 = datetime(a.year, a.month, a.day).timestamp(), (datetime(b.year, b.month, b.day) + timedelta(days=1)).timestamp()
+            recent = [f for f in files if _mtime(f) >= g0]
+            parts.append(scan_code(recent, g0, g1, home, progress if recent else None))
+        code = archive.merge(parts)
+        code['files'] = len(files)
+        code['archive'] = {'stretches': len(stored), 'days': sum((c['end'] - c['start']).days + 1 for c in stored),
+                           'first': stored[0]['start'].isoformat(), 'last': stored[-1]['end'].isoformat()}
+        log('  archive: %d days from %s to %s come from stored snapshots' % (code['archive']['days'], code['archive']['first'], code['archive']['last']))
+    else:
+        code = scan_code(files, t0, t1, home, progress if files else None)
     add_prompt_history(code, claude_dirs, t0, t1)
     wordc = code.pop('_words')
     code.pop('_sessions')
+    code.pop('_edited', None)
 
     code['ledger_kept'] = merge_ledger(os.path.join(out_dir, 'data', 'ledger.json'), code['days'], start.isoformat(), end.isoformat())
 

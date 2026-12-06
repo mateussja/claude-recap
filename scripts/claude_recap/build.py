@@ -35,6 +35,7 @@ NAME_POLICIES = ('projects_card', 'all_cards', 'anonymous')
 HIDDEN_PROJECTS = {'~', 'tmp', 'Cowork', '?'}
 
 # The story, in order. Extras are single-number posters and alternate versions: same folder, after the story.
+BOOK_PAGES, BOOK_WORDS = 300, 80000   # a 300-page book at about 270 words per page
 LATE_HISTORY_DAYS = 14           # Claude Code history starting later than this after the period earns a note in the build summary
 CARD_ORDER = ['cover', 'tokens', 'conversations', 'prompts', 'projects', 'calendar', 'clock', 'hours', 'models', 'tools',
               'prs', 'months', 'peak', 'records', 'words', 'scale', 'value', 'numbers', 'summary']
@@ -406,7 +407,7 @@ def compute(raw, cfg, today=None, strings=None, lang='en'):
         'peak_day': {'by': by, 'date': pk['date'], 'weekday': date.fromisoformat(pk['date']).weekday(), 'tokens': pk['tokens'], 'prompts': pk['prompts'],
                      'convs': pk['convs'], 'hours': pk['hours'], 'prs': pk['prs_opened']},
         'top_month': {'by': by, 'month': tm['month'], 'value': tm[by], 'pct': round(tm[by] / month_total * 100) if month_total else 0},
-        'books': round(words_claude / 80000, 1), 'tokens_per_active_day': round(tokens_total / active_days) if active_days else 0,
+        'books': round(words_claude / BOOK_WORDS, 1), 'book_pages': BOOK_PAGES, 'tokens_per_active_day': round(tokens_total / active_days) if active_days else 0,
         'prompts_per_active_day': round(prompts_total / active_days, 1) if active_days else 0,
         'actions_per_hour': round(tool_calls / hours_active) if hours_active >= 1 else 0,
         'words_ratio': round(words_claude / words_user, 1) if words_user else 0,

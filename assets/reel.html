@@ -55,6 +55,7 @@ body.auto #view{height:100vh;border-radius:0;box-shadow:none}
   <label class="f"><span id="lpreset"></span><select id="preset"></select></label>
   <div><label class="f"><span id="lscenes"></span></label><div class="scenes" id="scenes"></div></div>
   <label class="f"><span id="lsec"></span><input type="range" id="sec" min="1.8" max="5" step="0.1"></label>
+  <label class="f"><span id="lpace"></span><input type="range" id="pace" min="0.7" max="2" step="0.05"></label>
   <button type="button" class="gen" id="gen"></button>
   <p class="msg" id="status"></p>
   <a class="dl" id="dl" hidden></a>
@@ -534,6 +535,30 @@ SC.words = {bg: C.heather, fg: C.ink, ac: C.clayDeep, w: 1.15,
     lay.forEach((o, i) => { const e = ap(t, .95 + i * .09, .5), sc2 = lerp(.86, 1, E.out3(prog(t, .95 + i * .09, .5)));
       ctx.save(); ctx.translate(o.x, o.base + e.dy * .5); ctx.scale(sc2, sc2); text(ctx, o.w.word, 0, 0, {...F, s: o.s, c: i % 3 === 0 ? sc.ac : sc.fg, a: e.a, max: 2000}); ctx.restore(); }); }};
 
+/* Totals turned into things with a size: a shelf of books for the words Claude wrote, then three more comparisons. */
+SC.scale = {bg: C.olive, fg: C.ivory, ac: C.manilla, mark: C.ivory, w: 1.35,
+  stats() { const R = [];
+    if (K.hours_days_equiv >= 1) R.push(['≈ ' + nf(K.hours_days_equiv, 1), L.scale.days]);
+    if (K.prs_additions > 0) R.push([big(K.prs_additions, 2), L.scale.lines]);
+    if (K.actions_per_hour > 0) R.push([nf(K.actions_per_hour), L.scale.actions]);
+    if (K.tokens_per_active_day > 0) R.push([big(K.tokens_per_active_day, 0), L.scale.tokens]);
+    if (K.prompts_per_active_day >= 1) R.push([nf(K.prompts_per_active_day, 1), L.scale.prompts]);
+    return R.slice(0, 3); },
+  has() { return K.books >= 1 && K.words_claude > 0 && this.stats().length >= 2; },
+  build() { const n = Math.max(1, Math.min(48, Math.round(K.books))), rnd = rng(23), th = Math.min(.2, 4.3 / n), cols = [C.manilla, C.ivory, C.clay, INK3, C.kraft, C.cactus, C.clayDeep, C.heather];
+    return {n, th, R: this.stats(), books: [...Array(n)].map((_, i) => ({h: .95 + rnd() * .55, d: .62 + rnd() * .2, c: hex(cols[(i * 3 + Math.floor(rnd() * 2)) % cols.length]), lean: rnd() < .08 ? (rnd() - .5) * .16 : 0}))}; },
+  gl(t, S) { const span = S.n * S.th, cam = camera({at: [0, .7, 0], yaw: lerp(-.46, -.12, E.io2(prog(t, 0, 3.6))), pitch: .26, ppu: 182, cy: 1150});
+    const items = S.books.map((b, i) => { const g = grow(t, .35 + i / S.n * 1.1, .7); return {mesh: 'box', m: m4.trs([-span / 2 + S.th * (i + .5), 0, 0], [S.th * .86, b.h * g + .004, b.d], 0, 0, b.lean * g), c: b.c, spec: .55}; });
+    return {...cam, items, light: [-.5, .85, .5], center: [0, .7, 0], radius: 3.3, amb: .72, l2: [lerp(-3, 3, prog(t, .2, 3)), 1.9, 1.8], l2i: .45, ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), k: .3, rad: 4.8}}; },
+  draw(ctx, t, sc, S) { head(ctx, t, sc, L.scale.label);
+    hero(ctx, t, Math.round(K.books), {c: sc.ac, fg: sc.fg, s: 300, y: 670, pre: '≈', unit: tr(L.scale.books, {p: nf(K.book_pages || 300), _n: Math.round(K.books)}), ur: .22, cd: 1.3});
+    const a = ap(t, .7); text(ctx, tr(L.scale.words, {n: big(K.words_claude, 2)}), SAFE.l, 760, {s: 36, w: 500, c: sc.fg, a: a.a * .82, dy: a.dy, ls: -.01});
+    /* the other comparisons, larger than the usual three figures: here they are the subject */
+    const cw = (SAFE.r - SAFE.l - 60) / 3;
+    S.R.forEach((it, i) => { const b = ap(t, 1.2 + i * .14), x = SAFE.l + i * (cw + 30);
+      text(ctx, it[0], x, 1466, {f: 'serif', w: 500, s: 92, c: sc.ac, a: b.a, dy: b.dy, ls: -.035, max: cw});
+      wrap(ctx, it[1], x, 1520, {s: 30, w: 600, c: sc.fg, a: b.a * .86, dy: b.dy}, cw, 38, 2); }); }};
+
 SC.value = {bg: C.kraft, fg: C.ink, ac: C.ivory, mark: C.ink, w: 1,
   has: () => K.cost_usd >= 1,
   gl(t) { const N = 20, cam = camera({at: [0, 1.2, 0], yaw: lerp(.5, .15, E.io2(prog(t, 0, 3.2))), pitch: .3, ppu: 182, cy: 1110}), items = [];
@@ -613,18 +638,20 @@ SC.outro = {bg: C.ink, fg: C.ivory, ac: C.clay, fixed: 4.2, has: () => OPTS.outr
     text(ctx, L.outro.cta, 540, 1452, {s: 32, w: 500, c: sc.fg, a: d.a * .78, dy: d.dy, al: 'center'});
   }};
 const wm = document.createElement('canvas');
-const ORDER = ['intro', 'tokens', 'prompts', 'days', 'hours', 'models', 'projects', 'tools', 'prs', 'words', 'value', 'records', 'summary', 'outro'];
+const ORDER = ['intro', 'tokens', 'prompts', 'days', 'hours', 'models', 'projects', 'tools', 'prs', 'words', 'scale', 'value', 'records', 'summary', 'outro'];
 ORDER.forEach(id => { SC[id].id = id; });
 
 /* ---------- timeline and compositing ---------- */
 const view = document.getElementById('view'), octx = view.getContext('2d', {alpha: false});
 const layers = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return {c, x: c.getContext('2d', {alpha: false})}; });
 let TL = [], TOTAL = 0;
-const state = {scenes: OPTS.scenes.slice(), seconds: OPTS.seconds || 2.8};
+/* pace stretches everything a scene does (counting, charts growing, camera) and how long it stays: 1.4 is 40% slower */
+const state = {scenes: OPTS.scenes.slice(), seconds: OPTS.seconds || 2.8, pace: clamp(OPTS.pace || 1, .6, 2.2)};
+const xf = () => XF * Math.min(state.pace, 1.5);
 function available(id) { return !!SC[id] && SC[id].has(); }
 function buildTimeline() {
   const ids = ORDER.filter(id => state.scenes.includes(id) && available(id)); let t = 0;
-  TL = ids.map((id, i) => { const sc = SC[id], dur = sc.fixed || state.seconds * (sc.w || 1), o = {sc, start: t, dur, S: sc.build ? sc.build() : {}}; t += dur - XF; return o; });
+  TL = ids.map((id, i) => { const sc = SC[id], dur = (sc.fixed || state.seconds * (sc.w || 1)) * state.pace, o = {sc, start: t, dur, S: sc.build ? sc.build() : {}}; t += dur - xf(); return o; });
   TOTAL = TL.length ? TL[TL.length - 1].start + TL[TL.length - 1].dur : 0;
 }
 function compose(e, tl, layer) {
@@ -642,9 +669,9 @@ function renderFrame(t) {
   t = clamp(t, 0, Math.max(0, TOTAL - 1e-4));
   let i = TL.findIndex(e => t < e.start + e.dur); if (i < 0) i = TL.length - 1;
   const A = TL[i], B = TL[i + 1];
-  compose(A, t - A.start, layers[0]); octx.globalAlpha = 1; octx.drawImage(layers[0].c, 0, 0);
+  compose(A, (t - A.start) / state.pace, layers[0]); octx.globalAlpha = 1; octx.drawImage(layers[0].c, 0, 0);
   if (B && t >= B.start) {
-    const p = E.io3(clamp((t - B.start) / XF)); compose(B, t - B.start, layers[1]);
+    const p = E.io3(clamp((t - B.start) / xf())); compose(B, (t - B.start) / state.pace, layers[1]);
     octx.save(); octx.beginPath(); octx.arc(W / 2, H + 260, p * 2400, 0, Math.PI * 2); octx.clip(); octx.drawImage(layers[1].c, 0, 0); octx.restore();
     octx.save(); octx.strokeStyle = rgba(B.sc.ac === B.sc.bg ? B.sc.fg : B.sc.ac, .9 * (1 - p)); octx.lineWidth = 14; octx.beginPath(); octx.arc(W / 2, H + 260, p * 2400, 0, Math.PI * 2); octx.stroke(); octx.restore();
   }
@@ -675,7 +702,7 @@ function mp4(samples, avcC, fps) {
 async function pickCodec() {
   if (typeof VideoEncoder === 'undefined') return null;
   for (const codec of ['avc1.64002A', 'avc1.640033', 'avc1.4D402A', 'avc1.42E02A', 'avc1.42002A']) {
-    const cfg = {codec, width: W, height: H, bitrate: OPTS.bitrate || Math.round(clamp(34 * 8e6 / Math.max(1, TOTAL), 3e6, 9e6)), framerate: FPS, avc: {format: 'avc'}, latencyMode: 'quality'};
+    const cfg = {codec, width: W, height: H, bitrate: OPTS.bitrate || Math.round(clamp(25 * 8e6 / Math.max(1, TOTAL), 3e6, 9e6))   /* aims at a file under 30 MB, a common upload limit */, framerate: FPS, avc: {format: 'avc'}, latencyMode: 'quality'};
     try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) { /* try the next profile */ }
   }
   return null;
@@ -717,6 +744,7 @@ function panel() {
     c.onchange = () => { state.scenes = ORDER.filter(x => (x === id ? c.checked : state.scenes.includes(x))); refresh(false); }; l.appendChild(c); l.appendChild(document.createTextNode(id === 'outro' ? U.outro : (L.sceneNames[id] || id))); box.appendChild(l); });
   sel.onchange = () => { if (sel.value === 'custom') return; const keepOutro = state.scenes.includes('outro') || !available('outro'); state.scenes = OPTS.presets[sel.value].slice().concat(keepOutro ? ['outro'] : []); refresh(true); };
   $('sec').value = state.seconds; $('sec').oninput = () => { state.seconds = +$('sec').value; refresh(false); };
+  $('pace').value = state.pace; $('pace').oninput = () => { const at = TOTAL ? tNow / TOTAL : 0; state.pace = +$('pace').value; refresh(false); tNow = at * TOTAL; };
   $('bplay').onclick = () => { playing = !playing; $('bplay').textContent = playing ? U.pause : U.play; }; $('bplay').textContent = U.pause;
   $('scrub').oninput = () => { tNow = $('scrub').value / 1000 * TOTAL; };
   $('gen').onclick = async () => { if (busy) return; busy = true; $('gen').disabled = true; $('dl').hidden = true;
@@ -730,6 +758,7 @@ function refresh(rebuildChecks) {
   buildTimeline(); if (tNow > TOTAL) tNow = 0;
   if (rebuildChecks) document.querySelectorAll('#scenes input').forEach(c => { c.checked = state.scenes.includes(c.dataset.id); });
   $('preset').value = presetOf(); $('lsec').textContent = L.ui.seconds + ' · ' + tr(L.ui.length, {s: nf(TOTAL, 1)});
+  $('lpace').textContent = (L.ui.pace || 'Pace') + ' · ' + nf(state.pace, 2) + '×';
 }
 
 /* ---------- headless driver: reel.py opens the page with ?auto=... and receives the result by POST ---------- */
@@ -742,7 +771,7 @@ async function auto(fontsOk) {
     await status({stage: 'start', scenes: TL.map(e => e.sc.id), seconds: TOTAL, frames: Math.round(TOTAL * FPS), fonts: fontsOk, webgl: !!G});
     const png = async (t, name) => { renderFrame(t); const b = await new Promise(r => view.toBlob(r, 'image/png')); await post('/png?name=' + encodeURIComponent(name), b); };
     if (AUTO === 'frames') { const ts = (q.get('at') || '').split(',').filter(Boolean).map(Number); for (let i = 0; i < ts.length; i++) await png(ts[i], 'frame-' + String(i + 1).padStart(2, '0') + '.png'); await status({stage: 'done', frames: ts.length}); return; }
-    const pe = TL.find(e => e.sc.id === 'summary') || TL[0]; await png(pe.start + pe.dur - XF - .1, 'poster.png');
+    const pe = TL.find(e => e.sc.id === 'summary') || TL[0]; await png(pe.start + pe.dur - xf() - .1, 'poster.png');
     if (AUTO === 'jpeg') { const n = Math.round(TOTAL * FPS); for (let i = 0; i < n; i++) { renderFrame(i / FPS); const b = await new Promise(r => view.toBlob(r, 'image/jpeg', .95)); await post('/frame?i=' + i, b); if (i % 30 === 0) await status({stage: 'progress', i, n}); } await status({stage: 'done', frames: n, mode: 'jpeg'}); return; }
     const r = await exportVideo(p => { status({stage: 'progress', i: Math.round(p * TOTAL * FPS), n: Math.round(TOTAL * FPS)}); });
     await post('/video', r.blob); await status({stage: 'done', frames: r.frames, ms: r.ms, codec: r.codec, bytes: r.blob.size, seconds: r.seconds});

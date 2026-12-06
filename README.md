@@ -100,7 +100,7 @@ Cards, posters and Reel follow the language you use with Claude. Portuguese, Eng
 
 The claude.ai export is what gives the recap a full year for most people. Claude walks you through it: you click "Export data" once, and it takes over from the e-mail link. Only the two export categories the recap needs are downloaded.
 
-Each run also stores daily totals in a small ledger, so days already counted stay counted after Claude Code cleans their transcripts. Running the recap again every few weeks keeps your history for next year.
+**Keeping history for next year.** `recap.py snapshot` stores the totals of every complete day before Claude Code deletes its transcripts, and writes one summary per month with the same fields every month. Claude offers to schedule it weekly (`recap.py schedule --install`: launchd on macOS, cron on Linux, Task Scheduler on Windows) and installs it only if you say yes. The stored files hold counts, never conversation text.
 
 Definitions of every number: [references/metrics.md](references/metrics.md).
 
@@ -119,6 +119,8 @@ python3 scripts/recap.py doctor   # what data and tools exist, and next steps
 python3 scripts/recap.py run      # collect, build the page, render the images
 python3 scripts/recap.py build    # rebuild after editing config.json
 python3 scripts/recap.py reel     # render the video
+python3 scripts/recap.py snapshot # store the days not stored yet, with one summary per month
+python3 scripts/recap.py schedule # show, install or remove the weekly job that runs snapshot
 ```
 
 Output goes to `~/claude-recap` (`--out` changes it): `stories/` holds the PNGs, `reel/` the video, `site/index.html` the page, `config.json` your choices. Each command lists its options with `--help`.

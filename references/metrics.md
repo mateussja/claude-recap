@@ -11,6 +11,7 @@ All times use the local time zone of the computer. A "day" is a local calendar d
 | claude.ai export | `conversations.json`, `design_chats/*.json` | Chats, prompts, words |
 | GitHub | `gh api graphql`, pull requests of the signed-in user | Pull requests opened and merged, lines, repositories |
 | Daily ledger | `<out>/data/ledger.json` | Highest daily totals seen in earlier runs |
+| History archive | `<out>/data/archive/` | Days stored by `recap.py snapshot` before their transcripts were deleted |
 
 The transcript format is internal to Claude Code and may change between versions. Fields that are missing count as zero.
 
@@ -44,10 +45,17 @@ The transcript format is internal to Claude Code and may change between versions
 
 **Busiest month and peak day.** The month and the day with the most tokens processed. Without Claude Code tokens (export only), the month and the day with the most prompts.
 
-**Orders of magnitude.** Plain divisions of the totals: words written by Claude divided by 80,000 (a book of average length), active hours divided by 24, tokens and prompts divided by active days, tool calls divided by active hours, words written by Claude divided by words sent.
+**Orders of magnitude.** Plain divisions of the totals: words written by Claude divided by 80,000 (a 300-page book at about 270 words per page), active hours divided by 24, tokens and prompts divided by active days, tool calls divided by active hours, words written by Claude divided by words sent.
 
 **Posters.** Each poster repeats one total from the story. No extra computation.
 
-## History and the ledger
+## History: archive, month summaries and ledger
 
-Claude Code deletes transcripts older than `cleanupPeriodDays` (30 by default). To avoid losing days that an earlier run already counted, each run stores the daily totals (tokens, prompts, sessions, active hours) in `data/ledger.json` and uses, for every day, the highest value between the ledger and the transcripts found now. Breakdowns by model, project and tool always come from the transcripts present at run time.
+Claude Code deletes transcripts older than `cleanupPeriodDays` (30 by default). Three files keep what was already counted.
+
+**Archive** (`data/archive/START_END.json`). `recap.py snapshot` reads the complete days not stored yet (through yesterday) and writes one file per stretch of days, cut at month ends. A file is never rewritten. It holds the same aggregates a run produces for those days: tokens per model, tools, projects, hours, sessions, daily totals, the 2,500 most frequent single words, and short hashes of edited file paths (to count distinct files). A `run` uses the stretches that fall entirely inside the period and reads from disk only the days no stretch covers. Sessions and edited files are counted once across stretches; a session that crosses midnight between two stretches counts once in the total and once in each of the two days.
+
+**Month summaries** (`data/months/YYYY-MM.json`). One per month with stored days, always the same fields: tokens, output tokens, sessions, prompts, active days, active and clock hours, tool calls, files edited, words, busiest day, models, top tools and top projects. `covered.whole_month` says whether every day of the month is stored. They describe Claude Code only; claude.ai chats and pull requests are read in full on every run.
+
+**Ledger** (`data/ledger.json`). Each run and each snapshot store the daily totals (tokens, prompts, sessions, active hours), and a run uses, for every day, the highest value between the ledger and what it computed. It protects daily totals when a day was counted by a run but never stored by a snapshot; breakdowns by model, project and tool for such a day come only from what is still on disk.
+

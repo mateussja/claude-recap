@@ -646,7 +646,7 @@ const ALL = [
 }},
 {id: 'scale', bg: C.olive, fg: C.ivory, ac: C.manilla, html() {
   const R = [];
-  if (K.books >= 1) R.push(['≈ ' + nf(K.books, K.books < 10 ? 1 : 0), T('scBooks'), T('scBooksSub', {v: big(K.words_claude)})]);
+  if (K.books >= 1) R.push(['≈ ' + nf(K.books, K.books < 10 ? 1 : 0), T('scBooks', {p: nf(K.book_pages || 300)}), T('scBooksSub', {v: big(K.words_claude)})]);
   if (K.hours_days_equiv >= 1) R.push(['≈ ' + nf(K.hours_days_equiv, 1), T('scDays'), T('scDaysSub', {v: nf(K.hours_active)})]);
   if (K.tokens_per_active_day > 0) R.push([big(K.tokens_per_active_day), T('scTokDay'), T('scTokDaySub', {v: big(K.tokens_total), n: nf(K.active_days)})]);
   if (K.actions_per_hour > 0) R.push([nf(K.actions_per_hour), T('scActHour'), T('scActHourSub', {v: big(K.tool_calls), h: nf(K.hours_active)})]);
@@ -717,7 +717,7 @@ const ALL = [
 {id: 'poster-prs', bg: C.fig, fg: C.ivory, ac: C.ivory, html() { return poster({spark: C.ink, brand: C.ivory, seed: 3, label: T('prLbl'), num: nf(K.prs_total), unit: '', sub: T('prLead', {m: nf(K.prs_merged), r: K.merge_rate_pct})}); }},
 {id: 'poster-days', bg: C.manilla, fg: C.ink, ac: C.clayDeep, html() { return poster({spark: C.clay, brand: C.clay, seed: 13, label: T('calLbl'), num: nf(K.active_days), unit: T('calOf', {n: nf(K.span_days)}), sub: nf(K.streak_best) + ' ' + streakSub() + '.'}); }},
 {id: 'poster-streak', bg: C.olive, fg: C.ivory, ac: C.manilla, html() { return poster({spark: C.ivory, brand: C.ivory, seed: 17, label: T('recStreak'), num: nf(K.streak_best), unit: '', sub: streakSub() + '.'}); }},
-{id: 'poster-words', bg: C.heather, fg: C.ink, ac: C.clayDeep, html() { const hp = heroParts(K.words_claude); return poster({spark: C.clayDeep, brand: C.clayDeep, seed: 19, label: T('poWordsLbl'), num: hp.num, unit: hp.unit, sub: T('poWordsSub', {n: nf(Math.max(1, Math.round(K.books)))}) + '.'}); }},
+{id: 'poster-words', bg: C.heather, fg: C.ink, ac: C.clayDeep, html() { const hp = heroParts(K.words_claude); return poster({spark: C.clayDeep, brand: C.clayDeep, seed: 19, label: T('poWordsLbl'), num: hp.num, unit: hp.unit, sub: T('poWordsSub', {n: nf(Math.max(1, Math.round(K.books))), p: nf(K.book_pages || 300)}) + '.'}); }},
 {id: 'projects-anon', bg: C.olive, fg: C.ivory, ac: C.manilla, html() { return projectsCard(true); }},
 ];
 const MAIN = D.cards.length;

@@ -45,7 +45,8 @@ def make_data(lang='en', code=True):
          'prs_additions': 420000 if code else 0, 'prs_deletions': 90000 if code else 0, 'hours_active': 512 if code else 0, 'hours_clock': 400 if code else 0, 'hours_days_equiv': 21.3 if code else 0,
          'streak_best': 23, 'streak_current': 4, 'tool_calls': 88000 if code else 0, 'files_edited': 4100 if code else 0, 'models_used': 3 if code else 0, 'top_family': 'opus' if code else '',
          'top_family_pct': 81.0 if code else 0, 'cost_usd': 9400 if code else 0, 'record_tokens': max(r['tokens'] for r in days), 'record_tokens_day': '2026-09-09',
-         'record_prompts': max(r['prompts'] for r in days), 'record_prompts_day': '2026-10-10', 'peak_hour': hours.index(max(hours)), 'max_concurrent': 4 if code else 0}
+         'record_prompts': max(r['prompts'] for r in days), 'record_prompts_day': '2026-10-10', 'peak_hour': hours.index(max(hours)), 'max_concurrent': 4 if code else 0,
+         'books': 23.8, 'book_pages': 300, 'actions_per_hour': 172 if code else 0, 'tokens_per_active_day': tokens // 190, 'prompts_per_active_day': 14.2}
     return {
         'meta': {'lang': lang, 'name': 'Ana', 'label': '2026', 'single_year': True, 'link': 'github.com/mateussja/claude-recap'}, 'k': k, 'days': days,
         'months': [{'month': m, 'prompts': v} for m, v in sorted(months.items())],
@@ -123,6 +124,18 @@ class Options(unittest.TestCase):
         o, _ = reel.resolve_options(None, ns(preset='short'), make_data(code=False))
         self.assertIn('prompts', o['scenes'])
         self.assertNotIn('tokens', o['scenes'])
+
+    def test_pace_comes_from_flag_or_config_and_is_clamped(self):
+        self.assertEqual(reel.resolve_options(None, ns(), make_data())[0]['pace'], 1.0)
+        self.assertEqual(reel.resolve_options({'pace': 1.4}, ns(), make_data())[0]['pace'], 1.4)
+        self.assertEqual(reel.resolve_options({'pace': 1.4}, ns(pace=1.2), make_data())[0]['pace'], 1.2)
+        self.assertEqual(reel.resolve_options(None, ns(pace=9), make_data())[0]['pace'], 2.0)
+        self.assertEqual(reel.resolve_options({'pace': 'fast'}, ns(), make_data())[0]['pace'], 1.0)
+
+    def test_comparisons_scene_is_in_the_long_presets(self):
+        self.assertIn('scale', reel.PRESETS['numbers'])
+        self.assertIn('scale', reel.PRESETS['full'])
+        self.assertNotIn('scale', reel.PRESETS['short'])
 
     def test_seconds_are_clamped(self):
         self.assertEqual(reel.resolve_options(None, ns(seconds_per_scene=99), make_data())[0]['seconds'], 6.0)

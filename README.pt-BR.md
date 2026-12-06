@@ -100,7 +100,7 @@ Cartões, pôsteres e Reel seguem o idioma que você usa com o Claude. Portuguê
 
 Export do claude.ai é o que dá o ano inteiro para a maioria das pessoas. Claude conduz o processo: você clica em "Exportar dados" uma vez e ele assume a partir do link do e-mail. Só as duas categorias do export que a retrospectiva usa são baixadas.
 
-Cada execução também guarda os totais diários em um registro pequeno, então dias já contados continuam contados depois que o Claude Code limpa os transcripts. Rodar a retrospectiva de novo a cada poucas semanas preserva seu histórico para o ano seguinte.
+**Histórico para o ano seguinte.** `recap.py snapshot` guarda os totais de cada dia completo antes de o Claude Code apagar os transcripts e grava um resumo por mês, com os mesmos campos em todos os meses. Claude oferece agendar a coleta semanal (`recap.py schedule --install`: launchd no macOS, cron no Linux, Agendador de Tarefas no Windows) e só instala se você disser sim. Os arquivos guardados têm contagens, nunca texto de conversa.
 
 Definição de cada número: [references/metrics.md](references/metrics.md).
 
@@ -119,6 +119,8 @@ python3 scripts/recap.py doctor   # quais dados e ferramentas existem, e próxim
 python3 scripts/recap.py run      # coleta, monta a página, gera as imagens
 python3 scripts/recap.py build    # refaz depois de editar config.json
 python3 scripts/recap.py reel     # gera o vídeo
+python3 scripts/recap.py snapshot # guarda os dias ainda não guardados, com um resumo por mês
+python3 scripts/recap.py schedule # mostra, instala ou remove a coleta semanal
 ```
 
 Saída vai para `~/claude-recap` (`--out` muda): `stories/` tem os PNGs, `reel/` o vídeo, `site/index.html` a página, `config.json` as suas escolhas. Cada comando lista as opções com `--help`.

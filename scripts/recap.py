@@ -7,6 +7,8 @@
   recap.py fetch-export [FILE]    open the needed download links of a claude.ai export manifest
   recap.py open-link URL          check that an export link is a Claude link, then open it in the browser
   recap.py reel                   render the video (Reel) from the last build
+  recap.py snapshot               store the days not stored yet, so history outlives transcript cleanup
+  recap.py schedule               show, install or remove the weekly job that runs snapshot
 """
 import argparse
 import json
@@ -17,7 +19,7 @@ import webbrowser
 from datetime import date, datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from claude_recap import __version__, build, collect, discover, render  # noqa: E402
+from claude_recap import __version__, archive, build, collect, discover, render, schedule  # noqa: E402
 
 DEFAULT_OUT = os.path.join(os.path.expanduser('~'), 'claude-recap')
 
@@ -63,6 +65,7 @@ def cmd_doctor(a):
     browser = discover.find_browser()
     cleanup = discover.cleanup_days(dirs)
     syslang = discover.system_language()
+    stored, job = archive.load(out), schedule.installed()
     start, end = collect.period(a.year, a.since, a.until)
     rep = {
         'version': __version__, 'python': sys.version.split()[0], 'platform': sys.platform, 'out': out, 'system_language': syslang,
@@ -71,6 +74,8 @@ def cmd_doctor(a):
                         'oldest_file': datetime.fromtimestamp(min(mt)).date().isoformat() if mt else None,
                         'newest_file': datetime.fromtimestamp(max(mt)).date().isoformat() if mt else None,
                         'cleanupPeriodDays': cleanup},
+        'history': {'stored_through': stored[-1]['end'].isoformat() if stored else None, 'stored_from': stored[0]['start'].isoformat() if stored else None,
+                    'weekly_snapshot_job': job},
         'export': {'found': sorted(kinds), 'archives': [x['path'] for x in found['archives']], 'folders': [x['path'] for x in found['folders']],
                    'manifests': [{'path': m['path'], 'expired': m['expired'], 'age_hours': m['age_hours'],
                                   'pending': [f['category'] for mm, f in pending if mm is m]} for m in found['manifests']]},
@@ -80,8 +85,9 @@ def cmd_doctor(a):
     steps = []
     if not files and 'conversations' not in kinds:
         steps.append('No data source yet. Ask the person to request the claude.ai export (see references/export.md).')
-    if files and cleanup is None:
-        steps.append('cleanupPeriodDays is not set: Claude Code deletes transcripts older than 30 days. Offer to set it (see SKILL.md, "Keep history").')
+    keep = (cleanup or 30) if isinstance(cleanup, (int, float)) else 30
+    if files and keep < 366 and not job:
+        steps.append('Claude Code deletes transcripts older than %d days and no weekly snapshot is set up, so next year\'s recap would cover little. Offer `recap.py schedule --install` (see SKILL.md, "Keep history").' % keep)
     if 'conversations' not in kinds:
         live = [m for m, _f in pending if not m['expired']]
         if live:
@@ -105,6 +111,8 @@ def cmd_doctor(a):
     if files:
         say('Claude Code         FOUND  %d transcript files, %s (files last modified between %s and %s; the run reports the real first day)' % (len(files), human_size(size), cc['oldest_file'], cc['newest_file']))
         say('  cleanupPeriodDays %s' % ('NOT SET (default: transcripts older than 30 days are deleted)' if cleanup is None else cleanup))
+        say('  history archive   %s' % ('stored from %s through %s' % (stored[0]['start'], stored[-1]['end']) if stored else 'empty (`recap.py snapshot` fills it)'))
+        say('  weekly snapshot   %s' % ('installed' if job else 'not installed' if job is False else 'unknown (no crontab here)'))
     else:
         say('Claude Code         NOT FOUND  (looked in %s)' % (', '.join(dirs) or '~/.claude/projects'))
     if kinds:
@@ -256,6 +264,61 @@ def cmd_build(a):
     return do_build(out, raw, cfg, a.no_render, date.fromisoformat(raw['period']['end']))
 
 
+def cmd_snapshot(a):
+    out = os.path.abspath(os.path.expanduser(a.out))
+    cfg = build.load_config(out)
+    dirs = discover.claude_dirs()
+    files = discover.transcript_files(dirs, cfg['extra_dirs'])
+    today = date.fromisoformat(a.today) if a.today else date.today()
+    say('claude-recap snapshot, %s: %d transcript files' % (datetime.now().isoformat(timespec='seconds'), len(files)))
+    before = archive.load(out)
+    written, months = archive.snapshot(out, files, os.path.expanduser('~'), today, log=say)
+    stored = archive.load(out)
+    if not written:
+        say('Nothing new to store. ' + ('History is stored through %s.' % stored[-1]['end'] if stored else 'No Claude Code transcripts found.'))
+        return 0
+    days = {}
+    for c in stored:
+        if c['start'] >= written[0]['start']:
+            days.update(c['code'].get('days') or {})
+    collect.merge_ledger(os.path.join(out, 'data', 'ledger.json'), days, written[0]['start'].isoformat(), written[-1]['end'].isoformat())
+    for w in written:
+        say('  stored %s to %s: %s tokens, %d sessions, %d prompts' % (w['start'], w['end'], format(w['tokens'], ','), w['sessions'], w['prompts']))
+    for m in months:
+        say('  month %s%s: %s tokens | %d sessions | %d prompts | %s active hours | %d active days' % (
+            m['month'], '' if m['covered']['whole_month'] else ' (%s to %s)' % (m['covered']['from'], m['covered']['to']),
+            format(m['tokens'], ','), m['sessions'], m['prompts'], m['active_hours'], m['active_days']))
+    keep = discover.cleanup_days(dirs)
+    keep = keep if isinstance(keep, (int, float)) and keep > 0 else 30
+    if not before and (today - written[0]['start']).days > keep:
+        say('  NOTE days older than %d days may be incomplete: Claude Code had already deleted part of their transcripts. From now on every day is stored while complete.' % keep)
+    say('Archive %s  (one file per stretch of days, never rewritten)' % archive.archive_dir(out))
+    say('Months  %s  (one summary per month, same fields every month)' % archive.months_dir(out))
+    return 0
+
+
+def cmd_schedule(a):
+    out = os.path.abspath(os.path.expanduser(a.out))
+    if a.install:
+        ok, msg = schedule.install(out)
+        say(('INSTALLED: ' if ok else 'NOT INSTALLED: ') + msg)
+        if ok:
+            say('It runs `recap.py snapshot --out %s` every Monday at %02d:00 and writes to %s.' % (out, schedule.HOUR, schedule.log_path(out)))
+            say('Remove it with `recap.py schedule --remove`.')
+        return 0 if ok else 3
+    if a.remove:
+        ok, msg = schedule.remove()
+        say(('REMOVED: ' if ok else 'NOT REMOVED: ') + msg)
+        return 0 if ok else 3
+    state = schedule.installed()
+    when, definition = schedule.describe(out)
+    say('Weekly snapshot job: %s' % ('installed' if state else 'not installed' if state is False else 'unknown (no crontab here)'))
+    say('`recap.py schedule --install` would run `recap.py snapshot` ' + when)
+    say('')
+    say(definition.rstrip())
+    return 0
+
+
 def cmd_fetch(a):
     found = discover.find_exports([a.manifest] if a.manifest else [], scan_downloads=not a.manifest)
     if not found['manifests']:
@@ -345,6 +408,14 @@ def main(argv=None):
     p.add_argument('--dry-run', action='store_true')
     p = sub.add_parser('open-link', help='validate and open an export link from the e-mail')
     p.add_argument('url')
+    p = sub.add_parser('snapshot', help='store complete days not stored yet (history that outlives transcript cleanup)')
+    p.add_argument('--out', default=DEFAULT_OUT)
+    p.add_argument('--today', help=argparse.SUPPRESS)
+    p = sub.add_parser('schedule', help='show, install or remove the weekly job that runs snapshot')
+    p.add_argument('--out', default=DEFAULT_OUT)
+    g = p.add_mutually_exclusive_group()
+    g.add_argument('--install', action='store_true', help='install the weekly job for this user')
+    g.add_argument('--remove', action='store_true', help='remove the weekly job')
     p = sub.add_parser('reel', help='render the video (Reel) from the last build', conflict_handler='resolve')
     p.add_argument('--out', default=DEFAULT_OUT)
     try:
@@ -362,7 +433,8 @@ def main(argv=None):
             return 2
         a.out = os.path.abspath(os.path.expanduser(a.out))
         return reel_mod.run(a)
-    return {'doctor': cmd_doctor, 'run': cmd_run, 'build': cmd_build, 'fetch-export': cmd_fetch, 'open-link': cmd_open}[a.cmd](a)
+    return {'doctor': cmd_doctor, 'run': cmd_run, 'build': cmd_build, 'fetch-export': cmd_fetch, 'open-link': cmd_open,
+            'snapshot': cmd_snapshot, 'schedule': cmd_schedule}[a.cmd](a)
 
 
 if __name__ == '__main__':

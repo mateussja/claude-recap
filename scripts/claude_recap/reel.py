@@ -25,18 +25,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DEFAULT_OUT = os.path.join(os.path.expanduser('~'), 'claude-recap')
 
 # Every scene the page knows, in playing order. `outro` is the ending with the skill name.
-SCENES = ['intro', 'tokens', 'prompts', 'days', 'hours', 'models', 'projects', 'tools', 'prs', 'words', 'value', 'records', 'summary', 'outro']
+SCENES = ['intro', 'tokens', 'prompts', 'days', 'hours', 'models', 'projects', 'tools', 'prs', 'words', 'scale', 'value', 'records', 'summary', 'outro']
 # Only `projects` prints project names. No preset includes it except `full`.
 PRESETS = {
-    'numbers': ['intro', 'tokens', 'prompts', 'days', 'hours', 'models', 'tools', 'prs', 'words', 'value', 'summary'],
-    'full': ['intro', 'tokens', 'prompts', 'days', 'hours', 'models', 'projects', 'tools', 'prs', 'words', 'value', 'records', 'summary'],
+    'numbers': ['intro', 'tokens', 'prompts', 'days', 'hours', 'models', 'tools', 'prs', 'words', 'scale', 'value', 'summary'],
+    'full': ['intro', 'tokens', 'prompts', 'days', 'hours', 'models', 'projects', 'tools', 'prs', 'words', 'scale', 'value', 'records', 'summary'],
     'short': ['intro', 'tokens', 'days', 'summary'],
 }
 # The only parts of data.json the page receives.
 K_KEYS = ('first', 'last', 'span_days', 'active_days', 'tokens_total', 'tokens_output', 'cache_hit_pct', 'conversations', 'sessions_code', 'chat_convs',
           'prompts', 'words_user', 'words_claude', 'prs_total', 'prs_merged', 'prs_additions', 'prs_deletions', 'hours_active', 'hours_clock',
           'hours_days_equiv', 'streak_best', 'streak_current', 'tool_calls', 'files_edited', 'models_used', 'top_family', 'top_family_pct', 'cost_usd',
-          'record_tokens', 'record_tokens_day', 'record_prompts', 'record_prompts_day', 'peak_hour', 'max_concurrent')
+          'record_tokens', 'record_tokens_day', 'record_prompts', 'record_prompts_day', 'peak_hour', 'max_concurrent',
+          'books', 'book_pages', 'actions_per_hour', 'tokens_per_active_day', 'prompts_per_active_day')
 
 EXIT_OK, EXIT_INPUT, EXIT_CANNOT_RENDER = 0, 2, 3
 
@@ -47,6 +48,7 @@ def add_arguments(p):
     p.add_argument('--scenes', help='comma-separated scene ids, instead of a preset: ' + ', '.join(s for s in SCENES if s != 'outro'))
     p.add_argument('--no-outro', action='store_true', help='leave out the ending with the skill name')
     p.add_argument('--seconds-per-scene', type=float, help='base length of a scene, 1.6 to 6 (default 2.8)')
+    p.add_argument('--pace', type=float, help='speed of the motion, 0.7 to 2 (default 1). 1.4 makes numbers, charts and camera 40%% slower and each scene that much longer')
     p.add_argument('--name', help='name shown on the opening scene (default: the name on the cards; "" for none)')
     p.add_argument('--no-render', action='store_true', help='only write site/reel.html, the page where the person can preview and generate')
     p.add_argument('--frames', help='debug: comma-separated seconds; writes those frames as PNG instead of a video')
@@ -107,10 +109,15 @@ def resolve_options(cfg, args, data):
         seconds = min(6.0, max(1.6, float(seconds)))
     except (TypeError, ValueError):
         seconds = 2.8
+    pace = getattr(args, 'pace', None) or cfg.get('pace') or 1.0
+    try:
+        pace = round(min(2.0, max(0.7, float(pace))), 2)
+    except (TypeError, ValueError):
+        pace = 1.0
     name = getattr(args, 'name', None)
     if name is None:
         name = cfg.get('name') if cfg.get('name') is not None else (data.get('meta') or {}).get('name', '')
-    return {'preset': label, 'scenes': scenes + (['outro'] if outro else []), 'outro': bool(outro), 'seconds': seconds,
+    return {'preset': label, 'scenes': scenes + (['outro'] if outro else []), 'outro': bool(outro), 'seconds': seconds, 'pace': pace,
             'name': str(name or '').strip(), 'fps': 30, 'presets': PRESETS}, None
 
 

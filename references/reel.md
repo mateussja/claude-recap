@@ -22,8 +22,8 @@ Ask the person what they want to show before generating. Three presets cover mos
 
 | Preset | Scenes | Length |
 |---|---|---|
-| `numbers` (default) | intro, tokens, prompts, days, hours, models, tools, prs, words, value, summary | about 31 s |
-| `full` | everything in `numbers` plus projects and records | about 37 s |
+| `numbers` (default) | intro, tokens, prompts, days, hours, models, tools, prs, words, scale, value, summary | about 34 s |
+| `full` | everything in `numbers` plus projects and records | about 40 s |
 | `short` | intro, tokens, days, summary | about 14 s |
 
 Project names appear only in the `projects` scene, and only `full` or an explicit scene list includes it. Every other scene is numbers. The names shown there are the ones on the cards, after `hide_projects` and `rename_projects`. Repository names never appear in the reel.
@@ -36,13 +36,14 @@ Options, as flags or in `config.json` (flags win):
 | `--scenes intro,tokens,days` | `"scenes": [...]` | Exact scenes, instead of a preset. They always play in the fixed order below |
 | `--no-outro` | `"outro": false` | Leaves out the ending |
 | `--seconds-per-scene 2.8` | `"seconds_per_scene"` | Base length of a scene, 1.6 to 6 |
+| `--pace 1.4` | `"pace"` | Speed of the motion, 0.7 to 2. At 1.4 the numbers count, the charts grow and the camera moves 40% slower, and each scene lasts that much longer. Use it when the person finds the video too fast |
 | `--name "Ana"` | `"name"` | Name on the opening scene. `""` for none. Default: the name on the cards |
 | `--no-render` | | Only writes `site/reel.html` |
 | `--frames 2,9.5,30` | | Writes those moments as PNG in `reel/frames/` instead of a video |
 
 ```json
 {
-  "reel": {"preset": "numbers", "outro": true, "seconds_per_scene": 2.8}
+  "reel": {"preset": "numbers", "outro": true, "seconds_per_scene": 2.8, "pace": 1}
 }
 ```
 
@@ -62,10 +63,15 @@ Order is fixed. A scene whose data does not exist is skipped, and the command sa
 | `tools` | Actions Claude ran, by kind | Claude Code |
 | `prs` | Pull requests opened and merged, lines added | `gh` |
 | `words` | Words sent and written, the words chosen for the cards | Any source |
+| `scale` | Comparisons: the words Claude wrote as a shelf of 300-page books, then active hours as full days, lines of code in pull requests, actions per hour | Claude Code |
 | `value` | API list-price value | Claude Code |
 | `records` | Best day in tokens and prompts, longest streak, parallel sessions | Any source |
 | `summary` | Six headline numbers on one screen | Any source |
 | `outro` | Ending: 3D spark, "claude-recap", the word "skill" and the repository address | |
+
+## Length and pace
+
+Two dials change how long the video runs. `--seconds-per-scene` only changes how long each scene stays on screen after its motion ends. `--pace` slows or speeds the motion itself. For a calm video of 45 to 60 seconds, start with `--pace 1.4 --seconds-per-scene 3.5` and about ten scenes. A person who says the video feels rushed wants `--pace`, not more seconds.
 
 ## Totals only
 

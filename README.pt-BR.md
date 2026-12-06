@@ -74,7 +74,9 @@ Código é Python puro, só biblioteca padrão, em `scripts/`, mais dois templat
 
 **Extras**: pôsteres com um número grande (tokens, prompts, horas, pull requests, dias ativos, sequência, palavras escritas pelo Claude) e uma versão do cartão de Projetos com letras no lugar dos nomes. Dá para postar um sozinho ou escolher a versão que combina com o público.
 
-**Reel**: vídeo vertical com movimento em 3D, feito com os mesmos números. Você escolhe o que entra ou usa um modelo pronto.
+**Reel**: vídeo vertical (cerca de 30 segundos, MP4) com movimento em 3D, feito com os mesmos números. Você escolhe as cenas ou usa um modelo pronto. Modelo padrão mostra só números, sem nomes de projeto. Opções: [references/reel.md](references/reel.md).
+
+![Quadros de um Reel de exemplo feito com dados sintéticos](docs/reel-en.png)
 
 **Página interativa** com reprodução automática, grade com todas as imagens e botão de salvar.
 

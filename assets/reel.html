@@ -309,7 +309,8 @@ function measure(ctx, s, o, size) { ctx.font = font(o, size); ctx.letterSpacing 
 function text(ctx, s, x, y, o) {
   s = String(s); let size = o.s; const max = o.max || (o.al === 'center' ? SAFE.r - SAFE.l : o.al === 'right' ? x - SAFE.l : SAFE.r - x);
   let w = measure(ctx, s, o, size);
-  if (w > max) { size = Math.max(8, size * max / w); w = measure(ctx, s, o, size); }
+  /* Fonts with an optical-size axis get wider as they shrink, so one proportional step is not enough: measure again until it fits. */
+  for (let k = 0; k < 8 && w > max + .5; k++) { size = Math.max(8, size * max / w * .995); w = measure(ctx, s, o, size); }
   if (o.dry) return {w, s: size};
   ctx.save(); ctx.globalAlpha *= o.a == null ? 1 : o.a; ctx.fillStyle = o.c; ctx.textAlign = o.al || 'left'; ctx.textBaseline = o.bl || 'alphabetic';
   ctx.font = font(o, size); ctx.letterSpacing = ((o.ls || 0) * size).toFixed(2) + 'px'; ctx.fillText(s, x, y + (o.dy || 0)); ctx.restore();
@@ -332,7 +333,7 @@ function hero(ctx, t, value, o) {
   const N = {f: 'serif', w: 500, ls: -.05}, U = {f: 'serif', i: true, w: 400, ls: -.02};
   let s = o.s || 300; const ur = o.ur || .27, gap = () => s * .07;
   const total = () => (pre ? measure(ctx, pre, U, s * ur) + gap() : 0) + measure(ctx, fin, N, s) + (unit ? gap() + measure(ctx, unit, U, s * ur) : 0);
-  const max = SAFE.r - SAFE.l; let tw = total(); if (tw > max) { s *= max / tw; tw = total(); }
+  const max = SAFE.r - SAFE.l; let tw = total(); for (let k = 0; k < 8 && tw > max + .5; k++) { s *= max / tw * .995; tw = total(); }
   const a = ap(t, o.d == null ? .3 : o.d, .6), e = E.expo(prog(t, (o.d == null ? .3 : o.d) + .05, o.cd || 1.15));
   const cur = o.fixed ? o.fixed : nf(value * e / hp.div, hp.dec), y = (o.y || 660) + a.dy;
   let x = SAFE.l;

@@ -74,7 +74,9 @@ The code is plain Python standard library in `scripts/` and two HTML templates i
 
 **Extras**: posters with a single big number (tokens, prompts, hours, pull requests, active days, streak, words written by Claude) and a version of the Projects card with letters in place of names. Post one alone or pick the version that suits the audience.
 
-**A Reel**: a vertical video with 3D motion, built from the same numbers. You choose what goes in, or take a preset.
+**A Reel**: a vertical video (about 30 seconds, MP4) with 3D motion, built from the same numbers. You choose which scenes go in or take a preset. The default preset shows numbers only, with no project names. Options: [references/reel.md](references/reel.md).
+
+![Frames of an example Reel built from synthetic data](docs/reel-en.png)
 
 **An interactive page** with autoplay, a grid of every image and a save button.
 

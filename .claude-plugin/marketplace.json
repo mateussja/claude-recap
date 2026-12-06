@@ -1,0 +1,17 @@
+{
+  "name": "mateussja-recap",
+  "owner": {
+    "name": "Mateus Almeida"
+  },
+  "metadata": {
+    "description": "claude-recap: a year in review of your Claude usage, built on your own machine.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "recap",
+      "source": "./",
+      "description": "A year in review of your Claude usage as shareable story cards, built from data on your own machine."
+    }
+  ]
+}

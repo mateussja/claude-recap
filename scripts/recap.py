@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""claude-recap command line. Standard library only, Python 3.8 or newer.
+
+  recap.py doctor                 what data and tools exist on this machine, and what to do next
+  recap.py run                    collect everything, build the page, render the images
+  recap.py build                  rebuild page and images after editing config.json (fast, no rescan)
+  recap.py fetch-export [FILE]    open the needed download links of a claude.ai export manifest
+  recap.py open-link URL          check that an export link is a Claude link, then open it in the browser
+"""
+import argparse
+import json
+import os
+import sys
+import time
+import webbrowser
+from datetime import date, datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from claude_recap import __version__, build, collect, discover, render  # noqa: E402
+
+DEFAULT_OUT = os.path.join(os.path.expanduser('~'), 'claude-recap')
+
+
+def say(*a):
+    print(*a, flush=True)
+
+
+def human_size(n):
+    for unit in ('B', 'KB', 'MB', 'GB'):
+        if n < 1024 or unit == 'GB':
+            return ('%.1f %s' % (n, unit)) if unit != 'B' else '%d B' % n
+        n /= 1024.0
+
+
+def export_state(found):
+    kinds = {a['kind'] for a in found['archives']} | {f['kind'] for f in found['folders']}
+    pending = []
+    for m in found['manifests']:
+        for f in m['files']:
+            if f['category'] in discover.EXPORT_CATEGORIES and not f['downloaded'] and f['category'] not in kinds:
+                pending.append((m, f))
+    return kinds, pending
+
+
+def cmd_doctor(a):
+    out = os.path.abspath(os.path.expanduser(a.out))
+    cfg = build.load_config(out)
+    dirs = discover.claude_dirs()
+    files = discover.transcript_files(dirs, list(cfg['extra_dirs']) + list(a.extra_dir or []))
+    size = 0
+    mt = []
+    for f in files:
+        try:
+            st = os.stat(f)
+            size += st.st_size
+            mt.append(st.st_mtime)
+        except OSError:
+            pass
+    found = discover.find_exports(list(cfg['export_paths']) + list(a.export or []), scan_downloads=not a.no_export_scan)
+    kinds, pending = export_state(found)
+    login = discover.gh_login()
+    browser = discover.find_browser()
+    cleanup = discover.cleanup_days(dirs)
+    start, end = collect.period(a.year, a.since, a.until)
+    rep = {
+        'version': __version__, 'python': sys.version.split()[0], 'platform': sys.platform, 'out': out,
+        'period': {'start': start.isoformat(), 'end': end.isoformat()},
+        'claude_code': {'dirs': dirs, 'files': len(files), 'bytes': size,
+                        'oldest_file': datetime.fromtimestamp(min(mt)).date().isoformat() if mt else None,
+                        'newest_file': datetime.fromtimestamp(max(mt)).date().isoformat() if mt else None,
+                        'cleanupPeriodDays': cleanup},
+        'export': {'found': sorted(kinds), 'archives': [x['path'] for x in found['archives']], 'folders': [x['path'] for x in found['folders']],
+                   'manifests': [{'path': m['path'], 'expired': m['expired'], 'age_hours': m['age_hours'],
+                                  'pending': [f['category'] for mm, f in pending if mm is m]} for m in found['manifests']]},
+        'github': {'login': login}, 'browser': browser,
+        'previous_run': os.path.isfile(os.path.join(out, 'data', 'raw.json')),
+    }
+    steps = []
+    if not files and 'conversations' not in kinds:
+        steps.append('No data source yet. Ask the person to request the claude.ai export (see references/export.md).')
+    if files and cleanup is None:
+        steps.append('cleanupPeriodDays is not set: Claude Code deletes transcripts older than 30 days. Offer to set it (see SKILL.md, "Keep history").')
+    if 'conversations' not in kinds:
+        live = [m for m, _f in pending if not m['expired']]
+        if live:
+            steps.append('An export manifest is waiting with valid links: run `recap.py fetch-export` (opens 1-2 downloads in the browser).')
+        elif found['manifests']:
+            steps.append('The export manifest found has expired links. Ask the person to request a new export.')
+        else:
+            steps.append('No claude.ai export found. Optional but recommended: it adds chat history for the whole period (see references/export.md).')
+    if not login:
+        steps.append('GitHub pull requests will be skipped (gh CLI missing or not logged in). Optional: `gh auth login`.')
+    if not browser:
+        steps.append('No Chrome, Edge, Brave or Chromium found: the page is built but PNG images are not. Set CLAUDE_RECAP_BROWSER or install one.')
+    steps.append('Run `recap.py run` to build the recap with what is available now.')
+    rep['next_steps'] = steps
+    if a.json:
+        say(json.dumps(rep, indent=1, ensure_ascii=False))
+        return 0
+    cc = rep['claude_code']
+    say('claude-recap %s  |  Python %s  |  %s' % (__version__, rep['python'], sys.platform))
+    say('Period              %s to %s' % (start, end))
+    if files:
+        say('Claude Code         FOUND  %d transcript files, %s, last written %s to %s' % (len(files), human_size(size), cc['oldest_file'], cc['newest_file']))
+        say('  cleanupPeriodDays %s' % ('NOT SET (default: transcripts older than 30 days are deleted)' if cleanup is None else cleanup))
+    else:
+        say('Claude Code         NOT FOUND  (looked in %s)' % (', '.join(dirs) or '~/.claude/projects'))
+    if kinds:
+        say('claude.ai export    FOUND  ' + ', '.join(sorted(kinds)))
+        for x in found['archives'] + found['folders']:
+            say('  ' + x['path'])
+    elif found['manifests']:
+        m = found['manifests'][0]
+        say('claude.ai export    MANIFEST ONLY  %s (%s)' % (m['path'], 'links expired' if m['expired'] else 'links still valid'))
+    else:
+        say('claude.ai export    NOT FOUND')
+    say('GitHub (gh)         ' + ('READY  ' + login if login else 'NOT AVAILABLE'))
+    say('Browser for images  ' + (browser or 'NOT FOUND'))
+    say('Output folder       %s%s' % (out, '  (has a previous run)' if rep['previous_run'] else ''))
+    say('')
+    say('Next steps:')
+    for i, s in enumerate(steps, 1):
+        say(' %d. %s' % (i, s))
+    return 0
+
+
+def do_build(out, raw, cfg, no_render, today=None):
+    try:
+        data = build.compute(raw, cfg, today)
+    except ValueError as e:
+        say('NOTHING TO SHOW: %s' % e)
+        say('Check `recap.py doctor`. A claude.ai export or Claude Code transcripts in the period are needed.')
+        return 2
+    index = build.write_page(out, data)
+    rv = build.review(data, raw)
+    files = build.card_files(data)
+    problems, sheets = [], []
+    browser = None if no_render else discover.find_browser()
+    if browser:
+        pr = render.probe(browser, index)
+        if pr is None:
+            problems.append('The browser did not answer the layout check; images may be missing.')
+        else:
+            if not pr.get('fonts'):
+                problems.append('Web fonts did not load (offline?). Images use fallback fonts; run again when online.')
+            for cid in pr.get('overflow') or []:
+                problems.append('Card "%s" has text outside its area. Shorten a name with rename_projects, or hide it.' % cid)
+        _written, errs = render.render(browser, index, files, os.path.join(out, 'stories'), log=say)
+        problems += errs
+        sheets = render.contact_sheets(browser, index, files, os.path.join(out, 'data', 'sheets'))
+    elif not no_render:
+        problems.append('No Chromium-family browser found: PNG images were not rendered. The page still works: ' + index)
+    rv['problems'] = problems
+    rv['files'] = {'page': index, 'images': os.path.join(out, 'stories') if browser else None, 'config': os.path.join(out, 'config.json'), 'contact_sheets': sheets}
+    with open(os.path.join(out, 'data', 'review.json'), 'w', encoding='utf-8') as fh:
+        json.dump(rv, fh, ensure_ascii=False, indent=1)
+
+    k = data['k']
+    say('')
+    say('RECAP BUILT  %s to %s  |  language %s  |  name on cards: %s' % (k['first'], k['last'], data['meta']['lang'], data['meta']['name'] or '(none)'))
+    say('  tokens %s | conversations %s (Claude Code %s, claude.ai %s, Design %s) | prompts %s' % (
+        format(k['tokens_total'], ','), k['conversations'], k['sessions_code'], k['chat_convs'], k['design_chats'], k['prompts']))
+    say('  active days %s of %s | best streak %s | active hours %s | PRs %s (%s merged) | list-price value US$ %s' % (
+        k['active_days'], k['span_days'], k['streak_best'], k['hours_active'], k['prs_total'], k['prs_merged'], format(k['cost_usd'], ',')))
+    say('  cards (%d): %s' % (len(data['cards']), ', '.join(data['cards'])))
+    for cid, reason in data['skipped'].items():
+        say('  left out: %s (%s)' % (cid, reason))
+    say('  projects on cards: ' + (', '.join(rv['projects_on_cards']) or '(none)'))
+    if rv['repos_on_card']:
+        say('  repositories on card: ' + ', '.join(rv['repos_on_card']))
+    say('  words on card%s: %s' % (' (automatic, curate them)' if not k['words_curated'] else '', ', '.join(w['word'] for w in data['words']) or '(none)'))
+    for w in data['warnings']:
+        say('  WARNING ' + w)
+    for p in problems:
+        say('  PROBLEM ' + p)
+    say('')
+    say('Page    ' + index)
+    if browser:
+        say('Images  ' + os.path.join(out, 'stories') + '  (%d PNG, 1080x1920)' % len(files))
+    if sheets:
+        say('Sheets  ' + ', '.join(sheets) + '  (all cards side by side: look at them before showing the result)')
+    say('Review  ' + os.path.join(out, 'data', 'review.json') + '  (names and words to confirm with the person before sharing)')
+    say('Config  ' + os.path.join(out, 'config.json') + '  (edit, then run `recap.py build`)')
+    return 1 if any(p.startswith('Card') for p in problems) else 0
+
+
+def cmd_run(a):
+    out = os.path.abspath(os.path.expanduser(a.out))
+    cfg = build.load_config(out)
+    if a.name is not None:
+        cfg['name'] = a.name
+    if a.lang:
+        cfg['lang'] = a.lang
+    for p in a.extra_dir or []:
+        if p not in cfg['extra_dirs']:
+            cfg['extra_dirs'].append(p)
+    for p in a.export or []:
+        if p not in cfg['export_paths']:
+            cfg['export_paths'].append(p)
+    if a.no_github:
+        cfg['github'] = False
+    build.save_config(out, cfg)
+    today = date.fromisoformat(a.today) if a.today else None
+    start, end = collect.period(a.year, a.since, a.until, today)
+    dirs = discover.claude_dirs()
+    files = discover.transcript_files(dirs, cfg['extra_dirs'])
+    found = discover.find_exports(cfg['export_paths'], scan_downloads=not a.no_export_scan)
+    say('claude-recap %s: collecting %s to %s' % (__version__, start, end))
+    say('  Claude Code: %d transcript files' % len(files))
+    t = time.time()
+    raw = collect.collect(out, files, dirs, found, start, end, use_github=bool(cfg['github']) and not a.prs_file, prs_file=a.prs_file, log=say)
+    say('  collected in %.0f s' % (time.time() - t))
+    return do_build(out, raw, cfg, a.no_render, today or end)
+
+
+def cmd_build(a):
+    out = os.path.abspath(os.path.expanduser(a.out))
+    try:
+        with open(os.path.join(out, 'data', 'raw.json'), encoding='utf-8') as fh:
+            raw = json.load(fh)
+    except OSError:
+        say('No data yet in %s. Run `recap.py run` first.' % out)
+        return 2
+    return do_build(out, raw, build.load_config(out), a.no_render, date.fromisoformat(raw['period']['end']))
+
+
+def cmd_fetch(a):
+    found = discover.find_exports([a.manifest] if a.manifest else [], scan_downloads=not a.manifest)
+    if not found['manifests']:
+        say('No export manifest found. Expected a file named manifest-*.json in the Downloads folder.')
+        return 2
+    m = sorted(found['manifests'], key=lambda x: x['age_hours'] if x['age_hours'] is not None else 1e9)[0]
+    if m['expired']:
+        say('The links in %s expired (older than 24 hours). Request a new export in claude.ai > Settings > Privacy.' % m['path'])
+        return 2
+    todo = [f for f in m['files'] if f['category'] in discover.EXPORT_CATEGORIES and not f['downloaded']]
+    if not todo:
+        say('Nothing to download: the needed export files are already next to the manifest.')
+        return 0
+    for f in todo:
+        if not discover.export_link_ok(f['url']):
+            say('Refusing a link that is not a Claude address: %s' % f['category'])
+            return 2
+    for f in todo:
+        say('Opening in the default browser: %s (%s)' % (f['filename'], f['category']))
+        if not a.dry_run:
+            webbrowser.open(f['url'])
+            time.sleep(1.5)
+    if a.dry_run:
+        return 0
+    say('Waiting for the downloads (the browser must be signed in to claude.ai)...')
+    end = time.time() + a.wait
+    while time.time() < end:
+        if all(os.path.isfile(f['path']) for f in todo):
+            say('Export files downloaded: ' + ', '.join(f['filename'] for f in todo))
+            return 0
+        time.sleep(2)
+    missing = [f['filename'] for f in todo if not os.path.isfile(f['path'])]
+    say('Still missing after %d s: %s' % (a.wait, ', '.join(missing)))
+    say('If the browser showed a sign-in page, the person signs in and you run this again. If it saved elsewhere, pass the folder with --export on `run`.')
+    return 1
+
+
+def cmd_open(a):
+    if not discover.export_link_ok(a.url):
+        say('Refused: not an https link to claude.ai, claude.com or anthropic.com.')
+        return 2
+    say('Opening in the default browser.')
+    webbrowser.open(a.url)
+    return 0
+
+
+def main(argv=None):
+    for s in (sys.stdout, sys.stderr):
+        try:
+            s.reconfigure(encoding='utf-8', errors='replace')
+        except (AttributeError, ValueError):
+            pass
+    ap = argparse.ArgumentParser(prog='recap.py', description='A year in review of your Claude usage, built on this machine.')
+    ap.add_argument('--version', action='version', version=__version__)
+    sub = ap.add_subparsers(dest='cmd')
+
+    def common(p):
+        p.add_argument('--out', default=DEFAULT_OUT, help='output folder (default: ~/claude-recap)')
+        p.add_argument('--year', type=int, help='calendar year (default: this year; last year during January)')
+        p.add_argument('--since', help='start date YYYY-MM-DD, instead of --year')
+        p.add_argument('--until', help='end date YYYY-MM-DD')
+        p.add_argument('--export', action='append', help='claude.ai export: zip, folder or manifest (repeatable)')
+        p.add_argument('--no-export-scan', action='store_true', help='do not look for an export in the Downloads folder')
+        p.add_argument('--extra-dir', action='append', help='another folder with Claude Code .jsonl transcripts (repeatable)')
+
+    p = sub.add_parser('doctor', help='show data sources, tools and next steps')
+    common(p)
+    p.add_argument('--json', action='store_true')
+    p = sub.add_parser('run', help='collect, build and render')
+    common(p)
+    p.add_argument('--name', help='name printed on the cards')
+    p.add_argument('--lang', choices=['pt-BR', 'en', 'auto'])
+    p.add_argument('--no-github', action='store_true')
+    p.add_argument('--no-render', action='store_true', help='build the page only, no PNG images')
+    p.add_argument('--prs-file', help=argparse.SUPPRESS)
+    p.add_argument('--today', help=argparse.SUPPRESS)
+    p = sub.add_parser('build', help='rebuild after editing config.json')
+    p.add_argument('--out', default=DEFAULT_OUT)
+    p.add_argument('--no-render', action='store_true')
+    p = sub.add_parser('fetch-export', help='open the needed links of an export manifest')
+    p.add_argument('manifest', nargs='?')
+    p.add_argument('--wait', type=int, default=120)
+    p.add_argument('--dry-run', action='store_true')
+    p = sub.add_parser('open-link', help='validate and open an export link from the e-mail')
+    p.add_argument('url')
+    a = ap.parse_args(argv)
+    if not a.cmd:
+        ap.print_help()
+        return 0
+    return {'doctor': cmd_doctor, 'run': cmd_run, 'build': cmd_build, 'fetch-export': cmd_fetch, 'open-link': cmd_open}[a.cmd](a)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

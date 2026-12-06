@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
+<style>
+/* Stage: a fixed 1080x1920 story frame scaled to the window. Each card is one color block. */
+:root{
+  color-scheme:dark;
+  --ivory:#FAF9F5; --ink:#141413; --clay:#D97757; --clay-deep:#B8512F; --kraft:#D4A27F; --manilla:#EBDBBC;
+  --sky:#6A9BCC; --olive:#788C5D; --cactus:#BCD1CA; --heather:#CBCADB; --fig:#C46686;
+  --page:#0C0C0B;
+  --serif:'Newsreader',Georgia,'Times New Roman',serif;
+  --sans:'DM Sans',-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif;
+  --s:.4;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--page);color:var(--ivory);font-family:var(--sans);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit}
+.stage{position:relative;flex:none;width:calc(1080px*var(--s));height:calc(1920px*var(--s));border-radius:calc(40px*var(--s));overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55);background:var(--ink)}
+.frame{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0;transform:scale(var(--s))}
+.card{position:absolute;inset:0;display:none;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);font-variant-numeric:lining-nums tabular-nums}
+.card.on{display:block}
+.prog{position:absolute;left:40px;right:40px;top:34px;display:flex;gap:8px;z-index:5;pointer-events:none}
+.seg{flex:1;height:7px;border-radius:4px;background:color-mix(in srgb,var(--pfg) 26%,transparent);overflow:hidden}
+.seg i{display:block;height:100%;width:0;background:var(--pfg);border-radius:4px}
+.tap{position:absolute;top:0;bottom:0;z-index:4;background:transparent;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tap.l{left:0;width:32%}.tap.r{right:0;width:68%}
+.tap:focus-visible{outline:6px solid var(--clay);outline-offset:-6px}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;flex:none}
+.ctl button{height:38px;min-width:38px;padding:0 14px;border-radius:19px;border:1px solid rgba(250,249,245,.18);background:rgba(250,249,245,.07);font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.ctl button:hover{background:rgba(250,249,245,.14)}
+.ctl button:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
+.ctl .pos{font-size:13px;opacity:.65;min-width:54px;text-align:center;font-variant-numeric:tabular-nums}
+.ctl .save{background:var(--clay);border-color:var(--clay);color:var(--ink)}
+.ctl .save:hover{background:#E08A6C}
+.toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:var(--ivory);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:30;max-width:calc(100% - 32px)}
+/* grid of all cards */
+.grid{position:fixed;inset:0;background:var(--page);overflow:auto;z-index:20;padding:18px max(16px,env(safe-area-inset-right,0px)) 28px max(16px,env(safe-area-inset-left,0px))}
+.grid header{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1100px;margin:0 auto 14px}
+.grid h2{font-family:var(--serif);font-weight:500;font-size:26px;margin:0;letter-spacing:-.01em}
+.grid header button{height:36px;padding:0 14px;border-radius:18px;border:1px solid rgba(250,249,245,.18);background:rgba(250,249,245,.07);font-size:13px;font-weight:600;cursor:pointer}
+.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;max-width:1100px;margin:0 auto}
+.gl figure{margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.gl .th{display:block;width:100%;aspect-ratio:9/16;border-radius:12px;overflow:hidden;border:0;padding:0;cursor:pointer;background:#1c1c1a}
+.gl .th img{display:block;width:100%;height:100%;object-fit:cover}
+.gl .th:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
+.gl figcaption{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;font-weight:600;min-width:0}
+.gl figcaption span{min-width:0;opacity:.8;line-height:1.25}
+.gl figcaption button{height:28px;padding:0 10px;border-radius:14px;border:0;background:var(--clay);color:var(--ink);font-size:12px;font-weight:700;cursor:pointer;flex:none}
+.grid p{max-width:1100px;margin:16px auto 0;font-size:13px;opacity:.6;line-height:1.5}
+.grid p a{color:inherit}
+/* export mode: one card, no controls */
+body.export{display:block;padding:0;background:transparent;overflow:hidden}
+body.export .stage{border-radius:0;box-shadow:none}
+body.export .prog,body.export .tap,body.export .ctl,body.export .grid,body.export .toast{display:none!important}
+
+/* ---------- cards ---------- */
+.brand{position:absolute;left:84px;right:84px;top:232px;display:flex;align-items:center;gap:16px;font-weight:600;font-size:30px;letter-spacing:.005em;white-space:nowrap}
+.brand svg{flex:none}
+.brand .yr{margin-left:auto;opacity:.6;font-weight:500}
+.foot{position:absolute;left:84px;right:84px;bottom:232px;display:flex;justify-content:space-between;align-items:baseline;gap:20px;font-size:25px;font-weight:500;white-space:nowrap}
+.foot span{opacity:.62}
+.foot .lk{opacity:.9;font-weight:600;font-size:27px}
+.foot.cta{font-size:29px}
+.foot.cta span{opacity:.8;font-weight:600}
+.foot.cta .lk{opacity:1;font-weight:700;font-size:29px;color:var(--ac)}
+.body{position:absolute;left:84px;right:84px;top:336px;bottom:316px;display:flex;flex-direction:column}
+.lbl{font-size:46px;font-weight:600;letter-spacing:-.015em;line-height:1.1}
+.lbl2{font-size:38px;font-weight:600;letter-spacing:-.01em;line-height:1.15}
+.hero{--hs:340px;display:flex;align-items:baseline;gap:22px;flex-wrap:wrap;margin-top:46px}
+.hero.tight{--hs:280px;flex-wrap:nowrap;white-space:nowrap}
+.num{font-family:var(--serif);font-weight:500;letter-spacing:-.05em;line-height:.9;font-size:var(--hs);font-variant-numeric:lining-nums;white-space:nowrap}
+.unit{font-family:var(--serif);font-style:italic;font-weight:400;font-size:calc(var(--hs)*.27);letter-spacing:-.02em;line-height:1;white-space:nowrap}
+.hero.tight .unit{font-size:calc(var(--hs)*.243)}
+.ac{color:var(--ac)}
+.note{font-size:27px;line-height:1.38;font-weight:500;opacity:.7}
+.lead{font-size:38px;line-height:1.25;font-weight:500}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px}
+.row4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.stat{min-width:0}
+.stat b{display:block;font-family:var(--serif);font-weight:500;font-size:80px;letter-spacing:-.035em;line-height:1;white-space:nowrap}
+.stat span{display:block;font-size:26px;font-weight:500;line-height:1.25;margin-top:10px;opacity:.78}
+.row3.sm .stat b{font-size:70px}
+.sp{flex:1}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font-family:var(--sans);font-weight:600;fill:currentColor}
+
+/* cover */
+.cv-spark{position:absolute;left:230px;top:40px;width:1120px;height:1120px}
+.cv-spark svg{width:100%;height:100%;display:block}
+.cv-txt{position:absolute;left:84px;right:84px;bottom:330px}
+.eyebrow{font-size:30px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.cv-title{font-family:var(--serif);font-weight:500;font-size:170px;line-height:.93;letter-spacing:-.04em;margin:22px 0 30px}
+.cv-sub{font-size:36px;font-weight:500;opacity:.75}
+/* conversations */
+.split{display:flex;gap:6px;height:64px;margin-top:26px}
+.split i{display:block;height:100%;border-radius:10px;min-width:14px}
+.leg{display:flex;flex-wrap:wrap;gap:12px 34px;margin-top:22px;font-size:30px;font-weight:600}
+.leg span{display:inline-flex;align-items:center;gap:12px;white-space:nowrap}
+.leg i{width:22px;height:22px;border-radius:6px;display:block;flex:none}
+.leg em{font-style:normal;opacity:.7;font-weight:500}
+/* projects */
+.p1{font-family:var(--serif);font-weight:500;letter-spacing:-.05em;line-height:.95;margin-top:34px;white-space:nowrap;padding-bottom:.06em}
+.p1.wrap{white-space:normal;overflow-wrap:anywhere;line-height:1;letter-spacing:-.04em}
+.p1s{font-size:38px;font-weight:500;margin-top:12px}
+.rank{display:flex;flex-direction:column;gap:30px;margin-top:64px}
+.rk{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:baseline;column-gap:14px;row-gap:12px}
+.rk i{font-family:var(--serif);font-style:normal;font-size:60px;line-height:1;opacity:.6}
+.rk b{font-size:46px;font-weight:600;letter-spacing:-.015em;white-space:nowrap;min-width:0}
+.rk em{font-style:normal;font-size:36px;font-weight:600;white-space:nowrap}
+.rk .bar{grid-column:2 / 4;height:14px;border-radius:7px;background:color-mix(in srgb,var(--fg) 18%,transparent)}
+.rk .bar u{display:block;height:100%;border-radius:7px;background:var(--fg)}
+/* calendar */
+.cal{--cs:24px;--cg:6px;--cc:4;display:grid;grid-template-columns:repeat(var(--cc),calc(var(--cs)*7 + var(--cg)*6));justify-content:space-between;row-gap:30px;margin-top:50px}
+.cal.big{--cs:34px;--cg:8px;--cc:3}
+.mo h4{margin:0 0 12px;font-size:28px;font-weight:700;letter-spacing:.02em}
+.mo .g{display:grid;grid-template-columns:repeat(7,var(--cs));gap:var(--cg)}
+.mo .g i{width:var(--cs);height:var(--cs);border-radius:6px;display:block}
+.calstat{min-width:0}
+.calstat b{display:block;font-family:var(--serif);font-weight:500;font-size:104px;letter-spacing:-.04em;line-height:.9;white-space:nowrap}
+.calstat span{display:block;font-size:24px;font-weight:600;line-height:1.25;margin-top:10px;opacity:.8}
+.cleg{display:flex;align-items:center;gap:10px;font-size:25px;font-weight:600;margin-top:30px}
+.cleg i{width:24px;height:24px;border-radius:6px;display:block}
+.cleg span{opacity:.7}
+/* records */
+.recs{display:flex;flex-direction:column;margin-top:40px;flex:1;justify-content:space-between}
+.recs.few{justify-content:flex-start}
+.recs.few .rc{padding:44px 0}
+.rc{display:grid;grid-template-columns:420px minmax(0,1fr);align-items:center;column-gap:26px;padding:16px 0;border-top:2px solid color-mix(in srgb,var(--fg) 22%,transparent)}
+.rc b{font-family:var(--serif);font-weight:500;font-size:124px;letter-spacing:-.045em;line-height:.9;color:var(--ac);white-space:nowrap;min-width:0}
+.rc span{font-size:38px;font-weight:600;line-height:1.15;letter-spacing:-.01em}
+.rc small{display:block;font-size:27px;font-weight:500;opacity:.72;margin-top:8px;letter-spacing:0}
+/* words */
+.wcmp{display:flex;flex-direction:column;gap:52px;margin-top:50px}
+.wc b{font-family:var(--serif);font-weight:500;font-size:112px;letter-spacing:-.04em;line-height:.9}
+.wc span{font-size:32px;font-weight:600;margin-left:16px}
+.wbar{height:26px;border-radius:13px;background:var(--fg);margin-top:20px;min-width:26px}
+.words{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 30px;margin-top:22px}
+.words span{font-family:var(--serif);font-style:italic;font-weight:500;letter-spacing:-.03em;line-height:1.02;white-space:nowrap}
+.words sup{font-family:var(--sans);font-style:normal;font-size:24px;font-weight:700;letter-spacing:0;margin-left:6px;opacity:.6;vertical-align:top;position:relative;top:.5em}
+/* API value */
+.stack{display:flex;gap:6px;height:120px;margin-top:40px}
+.stack i{display:flex;align-items:flex-end;padding:12px 14px;border-radius:14px;font-style:normal;font-size:26px;font-weight:700;min-width:12px;overflow:hidden;white-space:nowrap}
+.paid{margin-top:54px;padding-top:36px;border-top:2px solid color-mix(in srgb,var(--fg) 25%,transparent)}
+.paid b{display:block;font-family:var(--serif);font-weight:500;font-size:150px;letter-spacing:-.045em;line-height:.9;white-space:nowrap}
+.paid>span{display:block;font-size:34px;font-weight:600;margin-top:16px;line-height:1.25}
+/* models */
+.mlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 48px;margin-top:40px}
+.mlist div{display:flex;align-items:baseline;gap:12px;font-size:32px;font-weight:600;border-bottom:2px solid rgba(250,249,245,.14);padding-bottom:12px;white-space:nowrap;min-width:0}
+.mlist i{width:20px;height:20px;border-radius:50%;display:block;flex:none;align-self:center}
+.mlist em{font-style:normal;margin-left:auto;font-weight:500;opacity:.75}
+/* tools */
+.waffle{display:grid;grid-template-columns:repeat(24,30px);gap:8px;margin-top:34px}
+.waffle i{width:30px;height:30px;border-radius:50%;display:block}
+.wleg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 40px;margin-top:34px}
+.wleg div{display:flex;align-items:center;gap:14px;font-size:30px;font-weight:600;white-space:nowrap;min-width:0}
+.wleg i{width:24px;height:24px;border-radius:50%;display:block;flex:none}
+.wleg em{font-style:normal;margin-left:auto;font-weight:500;opacity:.75}
+/* summary */
+.sm-head{display:flex;align-items:center;gap:30px}
+.sm-head h2{font-family:var(--serif);font-weight:500;font-size:104px;line-height:.95;letter-spacing:-.04em;margin:0;white-space:nowrap}
+.sm-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:54px;margin-top:64px}
+.sm-cols h3,.sm-grid h3{margin:0 0 18px;font-size:27px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.6;white-space:nowrap}
+.sm-cols ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px}
+.sm-cols li{display:flex;gap:16px;font-size:40px;font-weight:600;letter-spacing:-.015em;line-height:1.1;white-space:nowrap;min-width:0}
+.sm-cols li i{font-style:normal;opacity:.5;width:28px;flex:none}
+.sm-cols li span{min-width:0;flex:1}
+.sm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:46px 54px;margin-top:70px;padding-top:54px;border-top:2px solid rgba(250,249,245,.16)}
+.sm-grid div{min-width:0}
+.sm-grid h3{margin-bottom:8px}
+.sm-grid b{display:block;font-family:var(--serif);font-weight:500;font-size:112px;letter-spacing:-.045em;line-height:.95;white-space:nowrap}
+
+/* motion */
+@media (prefers-reduced-motion:no-preference){
+  body:not(.static) .card.on .body>*,body:not(.static) .card.on .cv-txt>*{animation:rise .7s cubic-bezier(.2,.75,.2,1) both;animation-delay:calc(var(--i,0)*85ms)}
+  body:not(.static) .card.on .gx{transform-origin:left center;animation:gx .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--j,0)*60ms + 250ms)}
+  body:not(.static) .card.on .gy{transform-box:fill-box;transform-origin:center bottom;animation:gy .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--j,0)*35ms + 250ms)}
+  body:not(.static) .card.on .rv{animation:rv 1.3s ease-out .25s both}
+  body:not(.static) .card.on .pop{transform-box:fill-box;transform-origin:center;animation:pop .6s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--j,0)*40ms + 250ms)}
+  body:not(.static) .card.on .cv-spark svg{animation:spin 90s linear infinite}
+  body:not(.static) .card.on .cv-spark{animation:pop .9s cubic-bezier(.2,.9,.3,1.1) both}
+}
+@keyframes rise{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
+@keyframes gx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes gy{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes rv{from{clip-path:inset(-20px 100% -20px 0)}to{clip-path:inset(-20px -20px -20px 0)}}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="frame" id="frame">
+    <div class="prog" id="prog"></div>
+    <button class="tap l" id="tapl" type="button"></button>
+    <button class="tap r" id="tapr" type="button"></button>
+  </div>
+</div>
+<div class="ctl" id="ctl">
+  <button type="button" id="bprev">‹</button>
+  <button type="button" id="bplay"></button>
+  <span class="pos" id="pos"></span>
+  <button type="button" id="bnext">›</button>
+  <button type="button" class="save" id="bsave"></button>
+  <button type="button" id="bgrid"></button>
+</div>
+<div class="grid" id="grid" hidden>
+  <header><h2 id="gtitle"></h2><button type="button" id="bclose"></button></header>
+  <div class="gl" id="gl"></div>
+  <p id="ghelp"></p>
+  <p id="gabout"></p>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const D = /*__DATA__*/null;
+const K = D.k, M = D.meta, PT = M.lang === 'pt-BR', LOC = PT ? 'pt-BR' : 'en-US';
+const C = {ivory:'#FAF9F5', ink:'#141413', clay:'#D97757', clayDeep:'#B8512F', kraft:'#D4A27F', manilla:'#EBDBBC', sky:'#6A9BCC', olive:'#788C5D', cactus:'#BCD1CA', heather:'#CBCADB', fig:'#C46686'};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = (n, d = 0) => Number(n).toLocaleString(LOC, {minimumFractionDigits: d, maximumFractionDigits: d});
+const pad = n => String(n).padStart(2, '0');
+
+/* ---------- text ---------- */
+const L = PT ? {
+  mes: ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],
+  dia: ['segunda','terça','quarta','quinta','sexta','sábado','domingo'],
+  u: [' bi', ' mi', ' mil'], hero: [['bilhão','bilhões'], ['milhão','milhões'], ['mil','mil']],
+  brand: M.single_year ? 'Meu ano com Claude' : 'Meu uso do Claude', eyebrow: 'Retrospectiva ' + M.label,
+  title: M.single_year ? ['Meu ano', 'com Claude'] : ['Meu uso', 'do Claude'], withClaude: 'com Claude',
+  coverSub: (a, b, n, m) => `${a} – ${b} · ${n} dias · ${m} com atividade`,
+  names: {capa: 'Capa', tokens: 'Tokens', conversas: 'Conversas', projetos: 'Projetos', calendario: 'Calendário', horario: 'Horário', horas: 'Horas', modelos: 'Modelos', ferramentas: 'Ferramentas', prs: 'Pull requests', recordes: 'Recordes', palavras: 'Palavras', valor: 'Valor na API', resumo: 'Resumo'},
+  tokLbl: 'Tokens processados', tokRec: (v, d) => `recorde: ${v} em ${d}`, tokCache: 'lidos do cache', tokOut: 'tokens de saída', tokModels: n => n === 1 ? 'modelo' : 'modelos diferentes',
+  tokNote: (a, b) => `Transcripts do Claude Code, ${a} – ${b}.`, tokAria: 'Tokens por dia',
+  convLbl: 'Conversas abertas', convPrompts: n => `${n} prompts enviados`, convAria: 'Prompts enviados por mês',
+  convBoth: (a, b) => `Até ${a}, o registro é das conversas do claude.ai. Os transcripts do Claude Code começam em ${b}.`,
+  convCode: 'Sessões do Claude Code. As conversas do claude.ai entram com o export de dados da conta.',
+  convChat: 'Conversas do claude.ai, do export de dados da conta.', convAll: 'Sessões do Claude Code e conversas do claude.ai.',
+  projLbl: 'Projeto com mais tokens', projSub: (t, p, s) => `${t} de tokens · ${p}% do total · ${s} sessões`,
+  projNote: n => `${n} pastas de projeto com sessões no período. Barras na escala do primeiro lugar.`,
+  projNums: 'Números do primeiro lugar', projSess: 'sessões', projPrompts: 'prompts', projHours: 'horas ativas',
+  calLbl: 'Dias com atividade', calOf: n => `de ${n} dias`, calBest: (n, sp) => `${n === 1 ? 'dia seguido' : 'dias seguidos'}, ${sp}`, calCur: n => n === 1 ? 'dia na sequência atual' : 'dias na sequência atual',
+  calLine: (n, sp, c) => `Maior sequência: ${n}, ${sp}. Sequência atual: ${c}.`, nd: n => n === 1 ? '1 dia' : nf(n) + ' dias', span: (a, b) => a === b ? 'em ' + a : `de ${a} a ${b}`,
+  less: 'menos', more: 'mais', calNote: prs => prs ? 'Intensidade: prompts enviados mais PRs abertos em cada dia.' : 'Intensidade: prompts enviados em cada dia.',
+  hourLbl: 'Horário dos prompts', peak: 'hora de pico', hourAria: 'Prompts por hora do dia em relógio de 24 horas',
+  parts: ['manhã<br>6h–12h', 'tarde<br>12h–18h', 'noite<br>18h–0h', 'madrugada<br>0h–6h'],
+  hourNote: (d, w) => `Dia da semana com mais prompts: ${d}. Fim de semana: ${w}% do total. Horário local do computador.`,
+  hrsLbl: 'Horas de trabalho do Claude', hrsUnit: 'horas ativas', hrsLead: d => `Equivale a ${d} dias de 24 horas.`, hrsAria: 'Horas ativas por dia',
+  hrsClock: 'de relógio com alguma sessão ativa', hrsDay: d => 'somadas em um só dia, ' + d, hrsConc: d => 'sessões ao mesmo tempo, ' + d, hrsSess: 'sessões no período',
+  hrsNote: 'Soma do tempo ativo de cada sessão do Claude Code. Pausas acima de 5 minutos ficam fora.',
+  modLbl: 'Modelo mais usado', modPct: p => `${p}% dos tokens`, modAria: 'Tokens por modelo, área proporcional',
+  toolLbl: 'Ações executadas pelo Claude', toolAria: 'Ações por tipo de ferramenta',
+  tool: {terminal: 'Terminal', read: 'Leitura e busca', edit: 'Edição de arquivos', browser: 'Navegador e tela', session: 'Organização da sessão', web: 'Web', rest: 'Conectores e outras'},
+  toolNote: (n, f, w, s) => `Cada ponto vale ${n} chamadas de ferramenta. ${f} arquivos editados, ${w} buscas na web, ${s} subagentes.`,
+  prLbl: 'Pull requests abertos', prLead: (m, r) => `${m} mergeados, ${r}% do total.`, prAdd: 'linhas adicionadas', prDel: 'linhas removidas', prRepos: n => n === 1 ? 'repositório' : 'repositórios',
+  prOn: (n, d) => `${n} em ${d}`, prSince: d => `GitHub, desde ${d}.`, prMost: s => ` Mais PRs: ${s}.`, prClaude: n => ` ${n} com assinatura do Claude Code.`, prAria: 'PRs abertos, acumulado',
+  recLbl: M.single_year ? 'Recordes do ano' : 'Recordes do período', recSession: 'Sessão ativa mais longa', openedOn: d => 'aberta em ' + d, recStreak: 'Maior sequência de dias',
+  recTokens: 'Tokens em um dia', recPrs: 'PRs abertos em um dia', recPrompts: 'Prompts em um dia', recConc: 'Sessões ao mesmo tempo',
+  recPrompt: 'Palavras no prompt mais longo', recPromptSub: 'em uma única mensagem', recConvs: 'Conversas abertas em um dia', recMonth: 'Prompts em um mês',
+  wordLbl: 'Palavras trocadas', wordMine: 'enviadas por mim', wordClaude: 'escritas pelo Claude', wordTop: 'Mais frequentes nos meus prompts',
+  wordNoteAuto: 'Palavras em prompts de até 250 palavras, sem artigos, preposições e verbos de ligação.',
+  wordNotePick: 'Seleção entre as palavras mais frequentes em prompts de até 250 palavras.',
+  wordPer: 'palavras por prompt, em média', wordLong: 'palavras no prompt mais longo', wordPrompts: 'prompts enviados',
+  valLbl: 'Valor de tabela na API', valRest: 'Demais', valPaid: 'pagos em assinatura do Claude no período', valOut: 'tokens de saída', valRead: 'leitura de cache', valIn: 'entrada e escrita de cache',
+  valNote: (a, b) => `Estimativa: tokens de cada modelo vezes o preço público por milhão de tokens, com cache. Vale para ${a} – ${b}.`,
+  sumProj: 'Projetos', sumMod: 'Modelos', sumWords: 'Palavras', sumMonths: 'Meses com mais prompts',
+  gHours: 'Horas ativas', gPrs: 'PRs mergeados', gDays: 'Dias ativos', gStreak: 'Maior sequência', gConvs: 'Conversas', gWords: 'Palavras enviadas',
+  cta: 'Faça a sua retrospectiva',
+  ui: {prev: 'Cartão anterior', next: 'Próximo cartão', pause: 'Pausar', play: 'Tocar', save: 'Salvar imagem', all: 'Todos', close: 'Fechar', gridTitle: 'Cartões para stories',
+       open: 'Abrir', saveShort: 'Salvar', carousel: 'carrossel',
+       help: 'Cada imagem tem 1080 × 1920 px, formato de story. No celular, Salvar abre a folha de compartilhamento.',
+       about: 'Feito com claude-recap, projeto independente e sem vínculo com a Anthropic. Os números saem dos dados locais de quem gerou a página.',
+       saved: n => 'Imagem salva: ' + n, declined: 'Salvamento cancelado.', busy: 'Já tem um salvamento aberto. Tente de novo em instantes.', fail: 'Não deu para salvar por aqui. As imagens também estão na pasta stories.'},
+} : {
+  mes: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+  dia: ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],
+  u: ['B', 'M', 'K'], hero: [['billion','billion'], ['million','million'], ['thousand','thousand']],
+  brand: M.single_year ? 'My year with Claude' : 'My Claude usage', eyebrow: M.label + ' recap',
+  title: M.single_year ? ['My year', 'with Claude'] : ['My Claude', 'usage'], withClaude: 'with Claude',
+  coverSub: (a, b, n, m) => `${a} – ${b} · ${n} days · ${m} active`,
+  names: {capa: 'Cover', tokens: 'Tokens', conversas: 'Conversations', projetos: 'Projects', calendario: 'Calendar', horario: 'Time of day', horas: 'Hours', modelos: 'Models', ferramentas: 'Tools', prs: 'Pull requests', recordes: 'Records', palavras: 'Words', valor: 'API value', resumo: 'Summary'},
+  tokLbl: 'Tokens processed', tokRec: (v, d) => `record: ${v} on ${d}`, tokCache: 'read from cache', tokOut: 'output tokens', tokModels: n => n === 1 ? 'model' : 'different models',
+  tokNote: (a, b) => `Claude Code transcripts, ${a} – ${b}.`, tokAria: 'Tokens per day',
+  convLbl: 'Conversations started', convPrompts: n => `${n} prompts sent`, convAria: 'Prompts sent per month',
+  convBoth: (a, b) => `Until ${a}, the record is claude.ai conversations. Claude Code transcripts start on ${b}.`,
+  convCode: 'Claude Code sessions. claude.ai conversations come in with the account data export.',
+  convChat: 'claude.ai conversations, from the account data export.', convAll: 'Claude Code sessions and claude.ai conversations.',
+  projLbl: 'Top project by tokens', projSub: (t, p, s) => `${t} tokens · ${p}% of the total · ${s} sessions`,
+  projNote: n => `${n} project folders with sessions in the period. Bars scaled to the top project.`,
+  projNums: 'Top project in numbers', projSess: 'sessions', projPrompts: 'prompts', projHours: 'active hours',
+  calLbl: 'Active days', calOf: n => `of ${n} days`, calBest: (n, sp) => `${n === 1 ? 'day in a row' : 'days in a row'}, ${sp}`, calCur: n => n === 1 ? 'day in the current streak' : 'days in the current streak',
+  calLine: (n, sp, c) => `Longest streak: ${n}, ${sp}. Current streak: ${c}.`, nd: n => n === 1 ? '1 day' : nf(n) + ' days', span: (a, b) => a === b ? 'on ' + a : `${a} to ${b}`,
+  less: 'less', more: 'more', calNote: prs => prs ? 'Intensity: prompts sent plus PRs opened each day.' : 'Intensity: prompts sent each day.',
+  hourLbl: 'Prompts by time of day', peak: 'peak hour', hourAria: 'Prompts per hour on a 24-hour clock',
+  parts: ['morning<br>6am–12pm', 'afternoon<br>12–6pm', 'evening<br>6pm–12am', 'night<br>12–6am'],
+  hourNote: (d, w) => `Busiest weekday: ${d}. Weekends: ${w}% of the total. Local time of the computer.`,
+  hrsLbl: 'Hours Claude worked', hrsUnit: 'active hours', hrsLead: d => `Equal to ${d} full 24-hour days.`, hrsAria: 'Active hours per day',
+  hrsClock: 'of clock time with a session active', hrsDay: d => 'added up in a single day, ' + d, hrsConc: d => 'sessions at the same time, ' + d, hrsSess: 'sessions in the period',
+  hrsNote: 'Sum of the active time of every Claude Code session. Pauses over 5 minutes are left out.',
+  modLbl: 'Most used model', modPct: p => `${p}% of tokens`, modAria: 'Tokens per model, area in proportion',
+  toolLbl: 'Actions Claude ran', toolAria: 'Actions by kind of tool',
+  tool: {terminal: 'Terminal', read: 'Reading and search', edit: 'File edits', browser: 'Browser and screen', session: 'Session upkeep', web: 'Web', rest: 'Connectors and others'},
+  toolNote: (n, f, w, s) => `Each dot stands for ${n} tool calls. ${f} files edited, ${w} web searches, ${s} subagents.`,
+  prLbl: 'Pull requests opened', prLead: (m, r) => `${m} merged, ${r}% of the total.`, prAdd: 'lines added', prDel: 'lines removed', prRepos: n => n === 1 ? 'repository' : 'repositories',
+  prOn: (n, d) => `${n} on ${d}`, prSince: d => `GitHub, since ${d}.`, prMost: s => ` Most PRs: ${s}.`, prClaude: n => ` ${n} signed by Claude Code.`, prAria: 'PRs opened, running total',
+  recLbl: M.single_year ? 'Records of the year' : 'Records of the period', recSession: 'Longest active session', openedOn: d => 'started on ' + d, recStreak: 'Longest streak of days',
+  recTokens: 'Tokens in one day', recPrs: 'PRs opened in one day', recPrompts: 'Prompts in one day', recConc: 'Sessions at the same time',
+  recPrompt: 'Words in the longest prompt', recPromptSub: 'in a single message', recConvs: 'Conversations started in one day', recMonth: 'Prompts in one month',
+  wordLbl: 'Words exchanged', wordMine: 'sent by me', wordClaude: 'written by Claude', wordTop: 'Most frequent in my prompts',
+  wordNoteAuto: 'Words from prompts up to 250 words long, without articles, prepositions and linking verbs.',
+  wordNotePick: 'A selection among the most frequent words in prompts up to 250 words long.',
+  wordPer: 'words per prompt on average', wordLong: 'words in the longest prompt', wordPrompts: 'prompts sent',
+  valLbl: 'API list-price value', valRest: 'Others', valPaid: 'paid for Claude subscriptions in the period', valOut: 'output tokens', valRead: 'cache reads', valIn: 'input and cache writes',
+  valNote: (a, b) => `Estimate: each model's tokens times the public price per million tokens, cache included. Covers ${a} – ${b}.`,
+  sumProj: 'Projects', sumMod: 'Models', sumWords: 'Words', sumMonths: 'Months with most prompts',
+  gHours: 'Active hours', gPrs: 'PRs merged', gDays: 'Active days', gStreak: 'Longest streak', gConvs: 'Conversations', gWords: 'Words sent',
+  cta: 'Make your own recap',
+  ui: {prev: 'Previous card', next: 'Next card', pause: 'Pause', play: 'Play', save: 'Save image', all: 'All', close: 'Close', gridTitle: 'Cards for stories',
+       open: 'Open', saveShort: 'Save', carousel: 'carousel',
+       help: 'Each image is 1080 × 1920 px, the story format. On a phone, Save opens the share sheet.',
+       about: 'Made with claude-recap, an independent project not affiliated with Anthropic. The numbers come from the local data of whoever built this page.',
+       saved: n => 'Image saved: ' + n, declined: 'Save cancelled.', busy: 'A save is already open. Try again in a moment.', fail: 'Could not save from here. The images are also in the stories folder.'},
+};
+
+function big(n, d = 1) {
+  if (n >= 1e9) return nf(n / 1e9, d) + L.u[0];
+  if (n >= 1e6) return nf(n / 1e6, n >= 1e8 ? 0 : d) + L.u[1];
+  if (n >= 1e4) return nf(n / 1e3, n >= 1e5 ? 0 : d) + L.u[2];
+  return nf(n);
+}
+function heroParts(n) {
+  const one = v => v < 2 ? 0 : 1;
+  if (n >= 1e9) return {num: nf(n / 1e9, 1), unit: L.hero[0][one(n / 1e9)]};
+  if (n >= 1e6) return {num: nf(n / 1e6, n >= 1e8 ? 0 : 1), unit: L.hero[1][one(n / 1e6)]};
+  if (n >= 1e4) return {num: nf(n / 1e3, n >= 1e5 ? 0 : 1), unit: L.hero[2][1]};
+  return {num: nf(n), unit: ''};
+}
+const dl = s => {
+  if (!s) return '';
+  const p = s.split('-').map(Number), y = M.single_year ? '' : (PT ? ' ' : " '") + String(p[0]).slice(2);
+  return (PT ? p[2] + ' ' + L.mes[p[1] - 1] : L.mes[p[1] - 1] + ' ' + p[2]) + y;
+};
+const hr = h => PT ? h + 'h' : (h % 12 || 12) + (h < 12 ? 'am' : 'pm');
+const dayBefore = s => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+const FAMCOL = {opus: ['#D97757', '#EBA78F', '#B8512F', '#F3C9B8', '#8E3A1E'], sonnet: ['#6A9BCC', '#A4C2E0', '#3D5A80', '#C9DBEE'], fable: ['#CBCADB', '#A9A8C4', '#E4E3EE', '#8583A6'],
+  haiku: ['#BCD1CA', '#8FB3A8', '#DCE8E4', '#5E8C7E'], mythos: ['#C46686', '#DDA0B4', '#96405E'], other: ['#D4A27F', '#EBDBBC', '#A9764E']};
+(() => { const seen = {}; D.models.forEach(m => { const pal = FAMCOL[m.family] || FAMCOL.other, i = seen[m.family] = (seen[m.family] || 0); m.col = pal[i % pal.length]; seen[m.family] = i + 1; }); })();
+const lum = h => { const v = parseInt(h.slice(1), 16); return (.299 * (v >> 16) + .587 * ((v >> 8) & 255) + .114 * (v & 255)) / 255; };
+const PROJ = D.projects.filter(p => p.tokens > 0);
+
+function sparkPath(R, n = 12, seed = 11) {
+  let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (rnd() - .5) * .17;
+    const len = R * (.76 + rnd() * .24), w0 = R * .04, w1 = R * (.075 + rnd() * .03), r0 = R * .06;
+    const ca = Math.cos(a), sa = Math.sin(a), nx = -sa, ny = ca;
+    const p = (r, w) => (ca * r + nx * w).toFixed(1) + ',' + (sa * r + ny * w).toFixed(1);
+    d += `M${p(r0, w0)}L${p(len, w1)}Q${(ca * (len + w1 * 1.1)).toFixed(1)},${(sa * (len + w1 * 1.1)).toFixed(1)} ${p(len, -w1)}L${p(r0, -w0)}Z`;
+  }
+  return d;
+}
+const spark = (size, color, seed) => `<svg viewBox="-100 -100 200 200" width="${size}" height="${size}" aria-hidden="true"><path d="${sparkPath(96, 12, seed)}" fill="${color}"/><circle r="9" fill="${color}"/></svg>`;
+const brand = col => `<div class="brand">${spark(42, col)}<span>${L.brand}</span><span class="yr">${M.label}</span></div>`;
+const range = () => `${dl(K.first)} – ${dl(K.last)}${M.single_year ? ' ' + M.label : ''}`;
+const foot = () => `<div class="foot"><span>${M.name ? esc(M.name) + ' · ' : ''}${range()}</span><span class="lk">${esc(M.link)}</span></div>`;
+const stat = (b, s) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`;
+const monthTicks = (days, X, y, op) => {
+  let t = '';
+  days.forEach((d, i) => { if (d.date.endsWith('-01') && i > 0) t += `<text x="${X(i).toFixed(1)}" y="${y}" font-size="26" opacity="${op}" text-anchor="middle">${L.mes[+d.date.slice(5, 7) - 1]}</text>`; });
+  if (!t) t = `<text x="0" y="${y}" font-size="26" opacity="${op}">${dl(days[0].date)}</text><text x="${X(days.length - 1).toFixed(1)}" y="${y}" font-size="26" opacity="${op}" text-anchor="end">${dl(days[days.length - 1].date)}</text>`;
+  return t;
+};
+
+/* Circle packing: each circle goes to the free spot closest to the center that touches two placed circles. */
+function pack(items, S, gap = 9) {
+  const tot = items.reduce((a, m) => a + m.tokens, 0) || 1;
+  const cs = items.map(m => ({m, r: Math.max(.035, Math.sqrt(m.tokens / tot)), x: 0, y: 0})).sort((a, b) => b.r - a.r);
+  const g = gap / S * 1.6, placed = [];
+  cs.forEach(c => {
+    if (!placed.length) { placed.push(c); return; }
+    if (placed.length === 1) { c.x = placed[0].r + c.r + g; placed.push(c); return; }
+    let best = null;
+    for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) {
+      const A = placed[i], B = placed[j], da = A.r + c.r + g, db = B.r + c.r + g, dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy);
+      if (d > da + db || d < Math.abs(da - db) || !d) continue;
+      const a = (da * da - db * db + d * d) / (2 * d), h = Math.sqrt(Math.max(0, da * da - a * a));
+      for (const sgn of [1, -1]) {
+        const x = A.x + a * dx / d - sgn * h * dy / d, y = A.y + a * dy / d + sgn * h * dx / d;
+        if (placed.some(p => Math.hypot(p.x - x, p.y - y) < p.r + c.r + g - 1e-6)) continue;
+        const score = Math.hypot(x, y);
+        if (!best || score < best.s) best = {x, y, s: score};
+      }
+    }
+    if (best) { c.x = best.x; c.y = best.y; } else { c.x = placed.reduce((a, p) => Math.max(a, p.x + p.r), 0) + c.r + g; }
+    placed.push(c);
+  });
+  const x0 = Math.min(...cs.map(c => c.x - c.r)), x1 = Math.max(...cs.map(c => c.x + c.r)), y0 = Math.min(...cs.map(c => c.y - c.r)), y1 = Math.max(...cs.map(c => c.y + c.r));
+  const k = S / Math.max(x1 - x0, y1 - y0), ox = (S - (x1 - x0) * k) / 2, oy = (S - (y1 - y0) * k) / 2;
+  return cs.map(c => ({m: c.m, x: (c.x - x0) * k + ox, y: (c.y - y0) * k + oy, r: c.r * k}));
+}
+
+/* ---------- cards ---------- */
+const ALL = [
+{id: 'capa', bg: C.ivory, fg: C.ink, ac: C.clay, html() {
+  return `<div class="cv-spark">${spark(1120, C.clay, 11)}</div>
+  <div class="cv-txt"><div class="eyebrow" style="color:${C.clayDeep}">${L.eyebrow}</div>
+  <h1 class="cv-title">${L.title[0]}<br>${L.title[1]}</h1>
+  <div class="cv-sub">${L.coverSub(dl(K.first), dl(K.last), nf(K.span_days), nf(K.active_days))}</div></div>
+  <div class="foot"><span>${esc(M.name || '')}</span><span class="lk">${esc(M.link)}</span></div>`;
+}},
+{id: 'tokens', bg: C.ink, fg: C.ivory, ac: C.clay, html() {
+  const W = 912, H = 430, T = 70, B = 56, days = D.days.filter(d => d.date >= K.tokens_first), mx = Math.max(...days.map(d => d.tokens)) || 1;
+  const X = i => i / Math.max(1, days.length - 1) * W, Y = v => T + (H - T - B) * (1 - v / mx);
+  const line = days.map((d, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(d.tokens).toFixed(1)).join('');
+  const pk = days.findIndex(d => d.tokens === mx), left = X(pk) > W * .45, hp = heroParts(K.tokens_total);
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L.tokAria}"><defs><linearGradient id="gt" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${C.clay}" stop-opacity=".7"/><stop offset="1" stop-color="${C.clay}" stop-opacity=".04"/></linearGradient></defs>
+  <g class="rv"><path d="${line}L${W},${H - B}L0,${H - B}Z" fill="url(#gt)"/><path d="${line}" fill="none" stroke="${C.clay}" stroke-width="4" stroke-linejoin="round"/></g>
+  <line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="${C.ivory}" stroke-opacity=".25" stroke-width="2"/>
+  <circle class="pop" cx="${X(pk).toFixed(1)}" cy="${Y(mx).toFixed(1)}" r="11" fill="${C.ivory}"/>
+  <text x="${(X(pk) + (left ? -22 : 22)).toFixed(1)}" y="${(Y(mx) + 9).toFixed(1)}" font-size="28" text-anchor="${left ? 'end' : 'start'}">${L.tokRec(big(mx, 2), dl(days[pk].date))}</text>${monthTicks(days, X, H - 8, .6)}</svg>`;
+  return brand(C.clay) + `<div class="body"><div class="lbl">${L.tokLbl}</div>
+  <div class="hero tight" style="--hs:340px"><span class="num ac">${hp.num}</span><span class="unit">${hp.unit}</span></div>
+  <div class="chart" style="margin-top:36px">${svg}</div>
+  <div class="row3" style="margin-top:44px">${stat(nf(K.cache_hit_pct, 1) + '%', L.tokCache)}${stat(big(K.tokens_output, 0), L.tokOut)}${stat(nf(K.models_used), L.tokModels(K.models_used))}</div>
+  <div class="sp"></div><div class="note">${L.tokNote(dl(K.tokens_first), dl(K.last))}</div></div>` + foot();
+}},
+{id: 'conversas', bg: C.clay, fg: C.ink, ac: C.ivory, html() {
+  const parts = [['Claude Code', K.sessions_code, C.ink], ['claude.ai', K.chat_convs, C.ivory], ['Claude Design', K.design_chats, C.manilla]].filter(p => p[1] > 0);
+  const W = 912, H = 330, T = 44, B = 46, ms = D.months.slice(-12), mx = Math.max(...ms.map(m => m.prompts)) || 1, cw = Math.min(W / ms.length, 150), x0 = (W - cw * ms.length) / 2, fs = ms.length > 9 ? 21 : 25;
+  let cols = '';
+  ms.forEach((m, i) => {
+    const h = Math.max(4, (H - T - B) * m.prompts / mx), x = x0 + i * cw + 10, y = H - B - h;
+    cols += `<rect class="gy" style="--j:${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(cw - 20).toFixed(1)}" height="${h.toFixed(1)}" rx="10" fill="${C.ink}"/>
+    <text x="${(x + (cw - 20) / 2).toFixed(1)}" y="${(y - 12).toFixed(1)}" font-size="${fs}" text-anchor="middle">${m.prompts >= 1e4 ? big(m.prompts) : nf(m.prompts)}</text>
+    <text x="${(x + (cw - 20) / 2).toFixed(1)}" y="${H - 8}" font-size="26" text-anchor="middle" opacity=".7">${L.mes[+m.month.slice(5) - 1]}</text>`;
+  });
+  const c0 = K.tokens_first || K.code_first, note = K.chat_first && c0 && K.chat_first < c0 ? L.convBoth(dl(dayBefore(c0)), dl(c0))
+    : !K.chat_convs && !K.design_chats ? L.convCode : !K.sessions_code ? L.convChat : L.convAll;
+  return brand(C.ink) + `<div class="body"><div class="lbl">${L.convLbl}</div>
+  <div class="hero"><span class="num ac">${nf(K.conversations)}</span></div>
+  <div class="split">${parts.map((p, i) => `<i class="gx" style="--j:${i};flex:${p[1]} 1 0;background:${p[2]}"></i>`).join('')}</div>
+  <div class="leg">${parts.map(p => `<span><i style="background:${p[2]}"></i>${p[0]} <em>${nf(p[1])}</em></span>`).join('')}</div>
+  <div class="lbl2" style="margin-top:70px">${L.convPrompts(nf(K.prompts))}</div>
+  <div class="chart" style="margin-top:20px"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L.convAria}">${cols}</svg></div>
+  <div class="sp"></div><div class="note">${note}</div></div>` + foot();
+}},
+{id: 'projetos', bg: C.olive, fg: C.ivory, ac: C.manilla, html() {
+  const p1 = PROJ[0], rest = PROJ.slice(1, 6), len = p1.name.length, lines = len <= 13 ? 1 : len <= 30 ? 2 : 3;
+  const fs = lines === 1 ? Math.min(330, Math.floor(1560 / Math.max(4, len))) : Math.min(170, Math.floor(1700 / Math.ceil(len / lines)));
+  const name = lines === 1 ? esc(p1.name) : esc(p1.name).replace(/([-_. /])/g, '$1<wbr>');
+  const nums = rest.length <= 2 ? `<div class="lbl2" style="margin-top:80px">${L.projNums}</div>
+  <div class="row3" style="margin-top:26px">${stat(nf(p1.sessions), L.projSess)}${stat(nf(p1.prompts), L.projPrompts)}${stat(nf(p1.active_h, p1.active_h < 10 ? 1 : 0) + ' h', L.projHours)}</div>` : '';
+  return brand(C.ivory) + `<div class="body"><div class="lbl">${L.projLbl}</div>
+  <div class="p1 ac${lines > 1 ? ' wrap' : ''}" style="font-size:${fs}px">${name}</div>
+  <div class="p1s">${L.projSub(big(p1.tokens), nf(K.top_project_pct), nf(p1.sessions))}</div>
+  <div class="rank">${rest.map((p, i) => `<div class="rk"><i>${i + 2}</i><b>${esc(p.name)}</b><em>${big(p.tokens)}</em><div class="bar"><u class="gx" style="--j:${i};width:${Math.max(1.5, p.tokens / p1.tokens * 100).toFixed(1)}%"></u></div></div>`).join('')}</div>
+  ${nums}<div class="sp"></div><div class="note">${L.projNote(nf(K.projects_count))}</div></div>` + foot();
+}},
+{id: 'calendario', bg: C.manilla, fg: C.ink, ac: C.clay, html() {
+  const by = new Map(D.days.map(d => [d.date, d]));
+  const act = D.days.filter(d => d.active).map(d => d.activity).sort((a, b) => a - b);
+  const q = p => act[Math.min(act.length - 1, Math.floor(act.length * p))] || 0;
+  const th = [q(.25), q(.5), q(.8)];
+  const LV = ['rgba(20,20,19,.09)', '#EFB39C', '#E08A6C', '#C9603D', '#8E3A1E'];
+  const level = d => !d.active ? 0 : d.activity > th[2] ? 4 : d.activity > th[1] ? 3 : d.activity > th[0] ? 2 : 1;
+  const months = [];
+  let [y, m] = K.first.split('-').map(Number);
+  const [y1, m1] = K.last.split('-').map(Number);
+  while (y < y1 || (y === y1 && m <= m1)) { months.push([y, m]); if (++m > 12) { m = 1; y++; } }
+  const show = months.slice(-12), n = show.length, bigCells = n <= 4, inGrid = bigCells || n <= 10;
+  let blocks = '';
+  show.forEach(([yy, mm]) => {
+    const first = new Date(Date.UTC(yy, mm - 1, 1)), len = new Date(Date.UTC(yy, mm, 0)).getUTCDate(), off = (first.getUTCDay() + 6) % 7;
+    let cells = '';
+    for (let i = 0; i < off; i++) cells += '<i style="visibility:hidden"></i>';
+    for (let d = 1; d <= len; d++) {
+      const r = by.get(`${yy}-${pad(mm)}-${pad(d)}`);
+      cells += r ? `<i style="background:${LV[level(r)]}"></i>` : '<i style="background:transparent;box-shadow:inset 0 0 0 2px rgba(20,20,19,.1)"></i>';
+    }
+    blocks += `<div class="mo"><h4>${L.mes[mm - 1]}</h4><div class="g">${cells}</div></div>`;
+  });
+  if (inGrid) blocks += `<div class="calstat"><b>${nf(K.streak_best)}</b><span>${L.calBest(K.streak_best, L.span(dl(K.streak_best_start), dl(K.streak_best_end)))}</span></div>
+  <div class="calstat"><b>${nf(K.streak_current)}</b><span>${L.calCur(K.streak_current)}</span></div>`;
+  return brand(C.clay) + `<div class="body"><div class="lbl">${L.calLbl}</div>
+  <div class="hero tight"${inGrid ? '' : ' style="--hs:220px"'}><span class="num">${nf(K.active_days)}</span><span class="unit">${L.calOf(nf(K.span_days))}</span></div>
+  <div class="cal${bigCells ? ' big' : ''}">${blocks}</div>
+  <div class="cleg"><span>${L.less}</span>${LV.map(c => `<i style="background:${c}"></i>`).join('')}<span>${L.more}</span></div>
+  ${inGrid ? '' : `<div class="note" style="opacity:.9;margin-top:22px;font-weight:600">${L.calLine(L.nd(K.streak_best), L.span(dl(K.streak_best_start), dl(K.streak_best_end)), nf(K.streak_current))}</div>`}
+  <div class="sp"></div><div class="note">${L.calNote(K.prs_total > 0)}</div></div>` + foot();
+}},
+{id: 'horario', bg: C.sky, fg: C.ink, ac: C.ivory, html() {
+  const W = 912, H = 880, cx = W / 2, cy = 440, r0 = 150, r1 = 384, hs = D.hours, mx = Math.max(...hs) || 1;
+  const pt = (r, a) => (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1);
+  let bars = '';
+  hs.forEach((v, h) => {
+    const a0 = (h / 24) * Math.PI * 2 - Math.PI / 2 + .022, a1 = ((h + 1) / 24) * Math.PI * 2 - Math.PI / 2 - .022;
+    const R = r0 + 8 + (r1 - r0 - 8) * (v / mx);
+    bars += `<path class="pop" style="--j:${h}" d="M${pt(r0, a0)}L${pt(R, a0)}A${R.toFixed(1)},${R.toFixed(1)} 0 0 1 ${pt(R, a1)}L${pt(r0, a1)}A${r0},${r0} 0 0 0 ${pt(r0, a0)}Z" fill="${h === K.peak_hour ? C.ivory : C.ink}"/>`;
+  });
+  let lab = '';
+  [0, 6, 12, 18].forEach(h => { const a = (h / 24) * Math.PI * 2 - Math.PI / 2; lab += `<text x="${(cx + (r1 + 34) * Math.cos(a)).toFixed(1)}" y="${(cy + (r1 + 34) * Math.sin(a) + 10).toFixed(1)}" font-size="28" text-anchor="middle" opacity=".75">${hr(h)}</text>`; });
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L.hourAria}"><circle cx="${cx}" cy="${cy}" r="${r1}" fill="none" stroke="${C.ink}" stroke-opacity=".16" stroke-width="2" stroke-dasharray="3 9"/>${bars}${lab}
+  <text x="${cx}" y="${cy + 26}" text-anchor="middle" style="font-family:var(--serif);font-weight:500;font-size:${PT ? 124 : 104}px;letter-spacing:-5px">${hr(K.peak_hour)}</text>
+  <text x="${cx}" y="${cy + 70}" text-anchor="middle" font-size="27" opacity=".75">${L.peak}</text></svg>`;
+  const pc = [K.pct_morning, K.pct_afternoon, K.pct_evening, K.pct_night];
+  return brand(C.ink) + `<div class="body"><div class="lbl">${L.hourLbl}</div>
+  <div class="chart" style="margin-top:6px">${svg}</div>
+  <div class="row4" style="margin-top:26px">${pc.map((p, i) => stat(p + '%', L.parts[i])).join('')}</div>
+  <div class="sp"></div><div class="note">${L.hourNote(L.dia[K.peak_weekday], K.weekend_pct)}</div></div>` + foot();
+}},
+{id: 'horas', bg: C.ivory, fg: C.ink, ac: C.clay, html() {
+  const W = 912, H = 330, days = D.days.filter(d => d.date >= (K.tokens_first || K.code_first)), mx = Math.max(...days.map(d => d.hours)) || 1, bw = W / days.length, mid = 150;
+  let bars = '';
+  days.forEach((d, i) => {
+    const h = Math.max(3, 280 * d.hours / mx), x = i * bw + bw * .18, w = Math.min(bw * .64, 40);
+    bars += `<rect x="${x.toFixed(1)}" y="${(mid - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${(w / 2).toFixed(1)}" fill="${d.hours === mx ? C.clay : C.ink}"/>`;
+  });
+  const third = K.max_concurrent >= 2 ? stat(nf(K.max_concurrent), L.hrsConc(dl(K.max_concurrent_at))) : stat(nf(K.sessions_code), L.hrsSess);
+  return brand(C.clay) + `<div class="body"><div class="lbl">${L.hrsLbl}</div>
+  <div class="hero tight"><span class="num ac">${nf(K.hours_active)}</span><span class="unit">${L.hrsUnit}</span></div>
+  <div class="lead" style="margin-top:22px">${L.hrsLead(nf(K.hours_days_equiv, 1))}</div>
+  <div class="chart" style="margin-top:44px"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L.hrsAria}"><g class="rv">${bars}</g>${monthTicks(days, i => i * bw, H - 6, .6)}</svg></div>
+  <div class="row3" style="margin-top:40px">${stat(nf(K.hours_clock) + ' h', L.hrsClock)}${stat(nf(K.record_hours, 0) + ' h', L.hrsDay(dl(K.record_hours_day)))}${third}</div>
+  <div class="sp"></div><div class="note">${L.hrsNote}</div></div>` + foot();
+}},
+{id: 'modelos', bg: C.ink, fg: C.ivory, ac: C.clay, html() {
+  const S = 610, nodes = pack(D.models.slice(0, 14), S);
+  let circles = '';
+  nodes.forEach((n, i) => {
+    const r = Math.max(7, n.r), m = n.m, tc = lum(m.col) > .42 ? C.ink : C.ivory, f1 = Math.min(46, r / 3.4), f2 = Math.min(34, r / 4.6);
+    circles += `<circle class="pop" style="--j:${i}" cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${m.col}"/>`;
+    if (r > 74) circles += `<text x="${n.x.toFixed(1)}" y="${(n.y - 4).toFixed(1)}" text-anchor="middle" font-size="${f1.toFixed(0)}" style="fill:${tc}">${esc(m.name)}</text><text x="${n.x.toFixed(1)}" y="${(n.y + f1 * .95).toFixed(1)}" text-anchor="middle" font-size="${f2.toFixed(0)}" style="fill:${tc};font-weight:500">${big(m.tokens)}</text>`;
+  });
+  const top = K.top_family && K.top_family !== 'other' ? K.top_family[0].toUpperCase() + K.top_family.slice(1) : D.models[0].name;
+  return brand(C.clay) + `<div class="body"><div class="lbl">${L.modLbl}</div>
+  <div class="hero tight" style="--hs:230px"><span class="num ac">${esc(top)}</span><span class="unit">${L.modPct(nf(K.top_family_pct))}</span></div>
+  <div class="chart" style="margin:44px auto 0;width:${S}px"><svg viewBox="0 0 ${S} ${S}" role="img" aria-label="${L.modAria}">${circles}</svg></div>
+  <div class="mlist">${D.models.slice(0, 6).map(m => `<div><i style="background:${m.col}"></i><span>${esc(m.name)}</span><em>${big(m.tokens)}</em></div>`).join('')}</div></div>` + foot();
+}},
+{id: 'ferramentas', bg: C.cactus, fg: C.ink, ac: C.clayDeep, html() {
+  const COL = {terminal: C.ink, read: C.clay, edit: C.ivory, browser: '#3D5A80', session: '#5E7245', web: C.fig};
+  const main = D.tools.filter(t => COL[t.key]), other = D.tools.filter(t => !COL[t.key]).reduce((a, t) => a + t.count, 0);
+  const groups = main.map(t => ({name: L.tool[t.key], n: t.count, col: COL[t.key]})).concat(other ? [{name: L.tool.rest, n: other, col: '#A9764E'}] : []);
+  const N = 336, tot = K.tool_calls, raw = groups.map(g => g.n / tot * N), alloc = raw.map(Math.floor);
+  const left = N - alloc.reduce((a, b) => a + b, 0);
+  raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => alloc[i]++);
+  let dots = '', k = 0;
+  groups.forEach((g, gi) => { for (let i = 0; i < alloc[gi]; i++) { dots += `<i class="pop" style="--j:${(k % 24) + Math.floor(k / 24)};background:${g.col}"></i>`; k++; } });
+  const hp = heroParts(tot);
+  return brand(C.clayDeep) + `<div class="body"><div class="lbl">${L.toolLbl}</div>
+  <div class="hero" style="--hs:300px"><span class="num">${hp.num}</span><span class="unit">${hp.unit}</span></div>
+  <div class="waffle" role="img" aria-label="${L.toolAria}">${dots}</div>
+  <div class="wleg">${groups.map(g => `<div><i style="background:${g.col}"></i><span>${g.name}</span><em>${big(g.n)}</em></div>`).join('')}</div>
+  <div class="sp"></div><div class="note">${L.toolNote(nf(Math.max(1, tot / N)), nf(K.files_edited), nf(K.web_searches), nf(K.subagents))}</div></div>` + foot();
+}},
+{id: 'prs', bg: C.fig, fg: C.ivory, ac: C.ink, html() {
+  const days = D.days.filter(d => d.date >= K.prs_first), W = 912, H = 470, T = 70, B = 56;
+  let acc = 0; const cum = days.map(d => (acc += d.prs_opened));
+  const X = i => i / Math.max(1, days.length - 1) * W, Y = v => T + (H - T - B) * (1 - v / (acc || 1));
+  const line = cum.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L.prAria}"><g class="rv"><path d="${line}L${W},${H - B}L0,${H - B}Z" fill="${C.ivory}" fill-opacity=".2"/><path d="${line}" fill="none" stroke="${C.ivory}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></g>
+  <line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="${C.ivory}" stroke-opacity=".4" stroke-width="2"/>
+  <circle class="pop" cx="${W}" cy="${Y(acc).toFixed(1)}" r="12" fill="${C.ink}"/>
+  <text x="${W - 30}" y="${(Y(acc) - 22).toFixed(1)}" font-size="28" text-anchor="end">${L.prOn(nf(acc), dl(K.last))}</text>${monthTicks(days, X, H - 8, .7)}</svg>`;
+  const most = D.repos.slice(0, 3).map(r => esc(r.repo) + ' (' + nf(r.prs) + ')').join(', ');
+  return brand(C.ivory) + `<div class="body"><div class="lbl">${L.prLbl}</div>
+  <div class="hero"><span class="num">${nf(K.prs_total)}</span></div>
+  <div class="lead" style="margin-top:20px">${L.prLead(nf(K.prs_merged), K.merge_rate_pct)}</div>
+  <div class="chart" style="margin-top:34px">${svg}</div>
+  <div class="row3 sm" style="margin-top:40px">${stat('+' + big(K.prs_additions, 2), L.prAdd)}${stat('−' + big(K.prs_deletions, 0), L.prDel)}${stat(nf(K.repos), L.prRepos(K.repos))}</div>
+  <div class="sp"></div><div class="note">${L.prSince(dl(K.prs_first))}${most ? L.prMost(most) : ''}${K.prs_with_claude ? L.prClaude(nf(K.prs_with_claude)) : ''}</div></div>` + foot();
+}},
+{id: 'recordes', bg: C.clay, fg: C.ink, ac: C.ivory, html() {
+  const R = [];
+  if (K.longest_session_h >= .1) R.push([nf(K.longest_session_h, 1) + ' h', L.recSession, (K.longest_session_project ? esc(K.longest_session_project) + ', ' : '') + L.openedOn(dl(K.longest_session_day))]);
+  if (K.streak_best >= 2) R.push([L.nd(K.streak_best), L.recStreak, L.span(dl(K.streak_best_start), dl(K.streak_best_end))]);
+  if (K.record_tokens > 0) R.push([big(K.record_tokens, 2), L.recTokens, dl(K.record_tokens_day)]);
+  if (K.record_prs > 0) R.push([nf(K.record_prs), L.recPrs, dl(K.record_prs_day)]);
+  if (K.record_prompts > 0) R.push([nf(K.record_prompts), L.recPrompts, dl(K.record_prompts_day)]);
+  if (K.max_concurrent >= 2) R.push([nf(K.max_concurrent), L.recConc, dl(K.max_concurrent_at)]);
+  if (K.record_convs >= 2) R.push([nf(K.record_convs), L.recConvs, dl(K.record_convs_day)]);
+  if (K.record_month_prompts > 0 && D.months.length >= 2) R.push([nf(K.record_month_prompts), L.recMonth, L.mes[+K.record_month.slice(5) - 1]]);
+  if (R.length < 6 && K.longest_prompt_words > 0) R.push([nf(K.longest_prompt_words), L.recPrompt, L.recPromptSub]);
+  const rows = R.slice(0, 6);
+  return brand(C.ink) + `<div class="body"><div class="lbl">${L.recLbl}</div>
+  <div class="recs${rows.length <= 4 ? ' few' : ''}">${rows.map(r => `<div class="rc"><b>${r[0]}</b><span>${r[1]}<small>${r[2]}</small></span></div>`).join('')}</div></div>` + foot();
+}},
+{id: 'palavras', bg: C.heather, fg: C.ink, ac: C.clayDeep, html() {
+  const ws = D.words.slice(0, 9), has = ws.length >= 5, mx = has ? ws[0].count : 1, mn = has ? ws[ws.length - 1].count : 0;
+  const size = c => Math.round(70 + (mx > mn ? (c - mn) / (mx - mn) : .5) * 90);
+  const wide = Math.max(K.words_user, K.words_claude) || 1;
+  const tail = has ? `<div class="lbl2" style="margin-top:60px">${L.wordTop}</div>
+  <div class="words">${ws.map((w, i) => `<span style="font-size:${size(w.count)}px;color:${i % 3 === 0 ? C.clayDeep : C.ink}">${esc(w.word)}<sup>${nf(w.count)}</sup></span>`).join('')}</div>
+  <div class="sp"></div><div class="note">${K.words_curated ? L.wordNotePick : L.wordNoteAuto}</div>`
+    : `<div class="row3" style="margin-top:90px">${stat(nf(K.words_per_prompt), L.wordPer)}${stat(nf(K.longest_prompt_words), L.wordLong)}${stat(nf(K.prompts), L.wordPrompts)}</div><div class="sp"></div>`;
+  return brand(C.clayDeep) + `<div class="body"><div class="lbl">${L.wordLbl}</div>
+  <div class="wcmp"><div class="wc"><b>${big(K.words_user, 0)}</b><span>${L.wordMine}</span><div class="wbar gx" style="width:${(K.words_user / wide * 100).toFixed(1)}%"></div></div>
+  <div class="wc"><b>${big(K.words_claude, 1)}</b><span>${L.wordClaude}</span><div class="wbar gx" style="--j:2;width:${(K.words_claude / wide * 100).toFixed(1)}%;background:${C.clayDeep}"></div></div></div>
+  ${tail}</div>` + foot();
+}},
+{id: 'valor', bg: C.kraft, fg: C.ink, ac: C.ivory, html() {
+  const ms = [...D.models].filter(m => m.cost_usd > 0).sort((a, b) => b.cost_usd - a.cost_usd), top = ms.slice(0, 3), rest = ms.slice(3).reduce((a, m) => a + m.cost_usd, 0);
+  const seg = top.map(m => ({n: m.name, v: m.cost_usd})).concat(rest >= 1 ? [{n: L.valRest, v: rest}] : []);
+  const col = [C.ink, C.clayDeep, C.ivory, '#8A6A4C'], tc = [C.ivory, C.ivory, C.ink, C.ivory], hp = heroParts(K.cost_usd), usd = v => 'US$ ' + big(Math.round(v));
+  const lower = K.paid ? `<div class="paid"><b>${esc(K.paid.currency || 'US$')} ${nf(K.paid.amount, 0)}</b><span>${L.valPaid}${K.paid.note ? ', ' + esc(K.paid.note) : ''}.</span></div>`
+    : `<div class="paid"><div class="row3 sm">${stat(usd(K.cost_out), L.valOut)}${stat(usd(K.cost_read), L.valRead)}${stat(usd(K.cost_in), L.valIn)}</div></div>`;
+  return brand(C.ink) + `<div class="body"><div class="lbl">${L.valLbl}</div>
+  <div class="hero tight"><span class="unit">US$</span><span class="num">${hp.num}</span><span class="unit">${hp.unit}</span></div>
+  <div class="stack">${seg.map((s, i) => `<i class="gx" style="--j:${i};flex:${Math.max(s.v, K.cost_usd * .012)} 1 0;background:${col[i]};color:${tc[i]}">${s.v / K.cost_usd > .16 ? esc(s.n) : ''}</i>`).join('')}</div>
+  <div class="leg">${seg.map((s, i) => `<span><i style="background:${col[i]}"></i>${esc(s.n)} <em>${usd(s.v)}</em></span>`).join('')}</div>
+  ${lower}
+  <div class="sp"></div><div class="note">${L.valNote(dl(K.tokens_first), dl(K.last))}</div></div>` + foot();
+}},
+{id: 'resumo', bg: C.ink, fg: C.ivory, ac: C.clay, html() {
+  const li = a => a.map((t, i) => `<li><i>${i + 1}</i><span>${esc(t)}</span></li>`).join('');
+  const col = (h, a) => `<div><h3>${h}</h3><ol>${li(a)}</ol></div>`;
+  const cols = [];
+  if (PROJ.length >= 2) cols.push(col(L.sumProj, PROJ.slice(0, 5).map(p => p.name)));
+  if (D.models.length) cols.push(col(L.sumMod, D.models.slice(0, 5).map(m => m.name)));
+  if (cols.length < 2 && D.words.length >= 3) cols.push(col(L.sumWords, D.words.slice(0, 5).map(w => w.word)));
+  if (cols.length < 2 && D.months.length >= 2) cols.push(col(L.sumMonths, [...D.months].sort((a, b) => b.prompts - a.prompts).slice(0, 5).map(m => L.mes[+m.month.slice(5) - 1] + ' · ' + nf(m.prompts))));
+  const G = [];
+  if (K.tokens_total) G.push(['Tokens', big(K.tokens_total)]);
+  if (K.hours_active >= 1) G.push([L.gHours, nf(K.hours_active)]);
+  G.push(['Prompts', nf(K.prompts)]);
+  if (K.prs_merged) G.push([L.gPrs, nf(K.prs_merged)]);
+  G.push([L.gDays, nf(K.active_days)]);
+  G.push([L.gStreak, L.nd(K.streak_best)]);
+  if (G.length < 6) G.push([L.gConvs, nf(K.conversations)]);
+  if (G.length < 6 && K.words_user) G.push([L.gWords, big(K.words_user, 0)]);
+  const grid = G.slice(0, G.length >= 6 ? 6 : 4);
+  return `<div class="body" style="top:250px"><div class="sm-head">${spark(170, C.clay, 11)}<h2>${M.label}<br>${L.withClaude}</h2></div>
+  ${cols.length ? `<div class="sm-cols">${cols.slice(0, 2).join('')}</div>` : ''}
+  <div class="sm-grid">${grid.map((g, i) => `<div><h3>${g[0]}</h3><b${i ? '' : ' class="ac"'}>${g[1]}</b></div>`).join('')}</div></div>
+  <div class="foot cta"><span>${L.cta}</span><span class="lk">${esc(M.link)}</span></div>`;
+}},
+];
+const CARDS = D.cards.map(id => ALL.find(c => c.id === id)).filter(Boolean);
+CARDS.forEach(c => { c.name = L.names[c.id]; });
+
+/* ---------- stage ---------- */
+const $ = id => document.getElementById(id);
+const frame = $('frame'), prog = $('prog');
+const q = new URLSearchParams(location.search), EXPORT = q.has('export'), PROBE = q.has('probe');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('stage').setAttribute('aria-roledescription', L.ui.carousel); $('stage').setAttribute('aria-label', document.title);
+$('tapl').setAttribute('aria-label', L.ui.prev); $('tapr').setAttribute('aria-label', L.ui.next);
+$('bprev').setAttribute('aria-label', L.ui.prev); $('bnext').setAttribute('aria-label', L.ui.next);
+$('bsave').textContent = L.ui.save; $('bgrid').textContent = L.ui.all; $('bclose').textContent = L.ui.close;
+$('gtitle').textContent = L.ui.gridTitle; $('ghelp').textContent = L.ui.help; $('gabout').textContent = L.ui.about;
+
+function buildCards() {
+  CARDS.forEach(c => {
+    const el = document.createElement('section');
+    el.className = 'card'; el.id = 'card-' + c.id; el.setAttribute('aria-label', c.name);
+    el.style.setProperty('--bg', c.bg); el.style.setProperty('--fg', c.fg); el.style.setProperty('--ac', c.ac);
+    el.innerHTML = c.html();
+    el.querySelectorAll('.body > *, .cv-txt > *').forEach((n, j) => n.style.setProperty('--i', j));
+    frame.insertBefore(el, prog); c.el = el;
+    const s = document.createElement('div'); s.className = 'seg'; s.innerHTML = '<i></i>'; prog.appendChild(s); c.seg = s.firstChild;
+  });
+}
+/* Text never gets cut: anything wider than its box shrinks until it fits. */
+const FIT = '.stat b,.rk b,.rc b,.sm-grid b,.sm-cols li span,.sm-head h2,.p1:not(.wrap),.calstat b,.paid b,.mlist span,.wleg span,.cv-sub,.p1s,.brand span:not(.yr),.foot span';
+function fitAll() {
+  CARDS.forEach(c => {
+    c.el.classList.add('on');
+    c.el.querySelectorAll('.hero').forEach(h => {
+      let hs = parseFloat(getComputedStyle(h).getPropertyValue('--hs')), n = 0;
+      while (h.scrollWidth > h.clientWidth + 1 && n++ < 30) { hs *= .95; h.style.setProperty('--hs', hs.toFixed(1) + 'px'); }
+    });
+    c.el.querySelectorAll(FIT).forEach(el => {
+      const box = el.matches('.foot span,.brand span') ? el.parentElement : el;
+      let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+      while (box.scrollWidth > box.clientWidth + 1 && n++ < 30) { fs *= .95; el.style.fontSize = fs.toFixed(1) + 'px'; }
+    });
+    const body = c.el.querySelector('.body'), ws = [...c.el.querySelectorAll('.words span')];
+    if (body && ws.length) {
+      const base = ws.map(w => parseFloat(w.style.fontSize)); let k = 1, n = 0;
+      while (body.scrollHeight > body.clientHeight + 1 && n++ < 25) { k *= .94; ws.forEach((w, i) => { w.style.fontSize = (base[i] * k).toFixed(1) + 'px'; }); }
+    }
+    c.el.classList.remove('on');
+  });
+}
+/* Layout check used by the build: reports cards whose content leaves its area. */
+function probe(fontsOk) {
+  const bad = [];
+  CARDS.forEach(c => {
+    c.el.classList.add('on');
+    let over = false;
+    const b = c.el.querySelector('.body');
+    if (b && b.scrollHeight > b.clientHeight + 2) over = true;
+    c.el.querySelectorAll('.body *, .foot, .brand, .cv-txt *').forEach(n => {
+      if (n instanceof SVGElement && n.tagName !== 'svg') return;
+      const r = n.getBoundingClientRect();
+      if (r.width && (r.right > 1000 || r.left < 80)) over = true;
+    });
+    const f = c.el.querySelector('.foot');
+    if (f && f.getBoundingClientRect().height > 48) over = true;
+    c.el.classList.remove('on');
+    if (over) bad.push(c.id);
+  });
+  document.documentElement.setAttribute('data-probe', JSON.stringify({fonts: fontsOk, overflow: bad, cards: CARDS.length}));
+}
+
+let idx = 0, playing = !reduce && !EXPORT, elapsed = 0, last = 0;
+const DUR = 9000;
+function show(i, keepHash) {
+  idx = (i + CARDS.length) % CARDS.length; elapsed = 0;
+  CARDS.forEach((c, j) => { c.el.classList.toggle('on', j === idx); c.seg.style.width = j < idx ? '100%' : '0'; });
+  frame.style.setProperty('--pfg', CARDS[idx].fg);
+  $('pos').textContent = (idx + 1) + ' / ' + CARDS.length;
+  if (!keepHash && !EXPORT) { try { history.replaceState(null, '', '#' + CARDS[idx].id); } catch (e) {} }
+  prefetch(idx);
+}
+function tick(t) {
+  if (playing && $('grid').hidden) {
+    elapsed += last ? Math.min(100, t - last) : 0;
+    CARDS[idx].seg.style.width = Math.min(100, elapsed / DUR * 100) + '%';
+    if (elapsed >= DUR) { if (idx < CARDS.length - 1) show(idx + 1); else setPlay(false); }
+  }
+  last = t; requestAnimationFrame(tick);
+}
+function setPlay(p) { playing = p; $('bplay').textContent = p ? L.ui.pause : L.ui.play; }
+function fit() {
+  if (EXPORT) { document.documentElement.style.setProperty('--s', 1); return; }
+  const ch = $('ctl').offsetHeight || 40;
+  const s = Math.min((innerWidth - 32) / 1080, (innerHeight - ch - 34) / 1920);
+  document.documentElement.style.setProperty('--s', Math.max(.12, s).toFixed(4));
+}
+/* touch: hold to pause, short tap moves */
+function bindTap(el, dir) {
+  let t0 = 0, was = false;
+  el.addEventListener('pointerdown', () => { t0 = performance.now(); was = playing; playing = false; });
+  el.addEventListener('pointerup', () => { const quick = performance.now() - t0 < 320; playing = was; if (quick) show(idx + dir); });
+  el.addEventListener('pointercancel', () => { playing = was; });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(idx + dir); } });
+}
+
+/* grid */
+const fileOf = i => 'cards/' + D.files[i];
+function buildGrid() {
+  const gl = $('gl'); if (gl.childElementCount) return;
+  CARDS.forEach((c, i) => {
+    const f = document.createElement('figure');
+    f.innerHTML = `<button class="th" type="button" aria-label="${L.ui.open} ${esc(c.name)}"><img loading="lazy" alt="${esc(c.name)}" src="${fileOf(i)}"></button><figcaption><span>${pad(i + 1)} ${esc(c.name)}</span><button type="button">${L.ui.saveShort}</button></figcaption>`;
+    f.querySelector('.th').onclick = () => { openGrid(false); show(i); };
+    f.querySelector('figcaption button').onclick = () => save(i);
+    gl.appendChild(f);
+  });
+}
+function openGrid(o) {
+  if (o) buildGrid();
+  $('grid').hidden = !o;
+  if (o) { try { history.replaceState(null, '', '#all'); } catch (e) {} CARDS.forEach((_, i) => prefetch(i)); } else show(idx);
+}
+
+/* save image: Claude artifact runtime when present, then the share sheet, then a plain download link */
+let dlcap = null; const blobs = new Map();
+function prefetch(i) {
+  if (!dlcap || blobs.has(i)) return;
+  blobs.set(i, null);
+  fetch(fileOf(i)).then(r => r.ok ? r.blob() : Promise.reject()).then(b => blobs.set(i, b)).catch(() => blobs.delete(i));
+}
+let toastT = 0;
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3600); }
+async function save(i) {
+  const name = 'claude-recap-' + D.files[i];
+  try {
+    if (dlcap) {
+      let b = blobs.get(i);
+      if (!b) { const r = await fetch(fileOf(i)); if (!r.ok) throw {code: 'unavailable'}; b = await r.blob(); blobs.set(i, b); }
+      await dlcap.save({filename: name, data: b});
+      toast(L.ui.saved(name)); return;
+    }
+    if (navigator.canShare && location.protocol.startsWith('http')) {
+      const b = await (await fetch(fileOf(i))).blob(), file = new File([b], name, {type: 'image/png'});
+      if (navigator.canShare({files: [file]})) { await navigator.share({files: [file]}); return; }
+    }
+    const a = document.createElement('a'); a.href = fileOf(i); a.download = name; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) {
+    const c = e && (e.code || e.name);
+    if (c === 'AbortError') return;
+    toast(c === 'declined' ? L.ui.declined : c === 'rate_limited' ? L.ui.busy : L.ui.fail);
+  }
+}
+
+function start(fontsOk) {
+  document.body.classList.add('static');          /* entrance animations would shift what the fit pass measures */
+  buildCards(); fitAll();
+  if (!EXPORT) document.body.classList.remove('static');
+  bindTap($('tapl'), -1); bindTap($('tapr'), 1);
+  $('bprev').onclick = () => show(idx - 1);
+  $('bnext').onclick = () => show(idx + 1);
+  $('bplay').onclick = () => { if (!playing && idx === CARDS.length - 1 && elapsed >= DUR) show(0); setPlay(!playing); };
+  $('bgrid').onclick = () => openGrid(true);
+  $('bclose').onclick = () => openGrid(false);
+  $('bsave').onclick = () => save(idx);
+  addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('.tap')) return;
+    if (e.key === 'ArrowRight') show(idx + 1); else if (e.key === 'ArrowLeft') show(idx - 1);
+    else if (e.key === 'Escape') openGrid(false);
+  });
+  addEventListener('resize', fit);
+  if (window.claude && typeof claude.use === 'function') {
+    claude.use('downloads').then(n => { if (n) { dlcap = n; prefetch(idx); } }).catch(() => {});
+  }
+  setPlay(playing);
+  if (EXPORT) {
+    document.body.classList.add('export', 'static');
+    fit(); show(Math.max(0, Math.min(CARDS.length - 1, (+q.get('export') || 1) - 1)), true);
+    if (PROBE) probe(fontsOk);
+  } else {
+    fit();
+    const h = location.hash.slice(1), hi = CARDS.findIndex(c => c.id === h);
+    show(hi >= 0 ? hi : 0, true);
+    if (h === 'all') openGrid(true);
+    if (reduce) setPlay(false);
+    addEventListener('hashchange', () => { const k = location.hash.slice(1), j = CARDS.findIndex(c => c.id === k); if (k === 'all') openGrid(true); else if (j >= 0 && j !== idx) { openGrid(false); show(j, true); } });
+    requestAnimationFrame(tick);
+  }
+}
+/* Fonts first, so every measurement uses the real letter widths. A slow network falls back after 3 seconds. */
+(() => {
+  if (EXPORT) document.documentElement.style.setProperty('--s', 1);
+  const faces = ['400 20px "DM Sans"', '500 20px "DM Sans"', '600 20px "DM Sans"', '700 20px "DM Sans"', '400 20px Newsreader', '500 20px Newsreader', '600 20px Newsreader', 'italic 400 20px Newsreader', 'italic 500 20px Newsreader'];
+  let done = false;
+  const go = () => { if (done) return; done = true; const ok = !!document.fonts && [...document.fonts].some(f => /Newsreader/.test(f.family) && f.status === 'loaded'); start(ok); };
+  if (!document.fonts || !document.fonts.load) { go(); return; }
+  Promise.all(faces.map(f => document.fonts.load(f).catch(() => null))).then(go, go);
+  setTimeout(go, EXPORT ? 6000 : 3000);
+})();
+</script>
+</body>
+</html>

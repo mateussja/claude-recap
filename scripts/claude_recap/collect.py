@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -632,7 +633,7 @@ def collect(out_dir, files, claude_dirs, exports, start, end, use_github=True, p
     if prs_file:
         with open(prs_file, encoding='utf-8') as fh:
             github = scan_prs(json.load(fh), t0, t1, 'fixture')
-    elif use_github:
+    elif use_github and shutil.which('gh'):
         try:
             log('  GitHub: reading pull requests with gh')
             login, nodes = fetch_prs(t0)

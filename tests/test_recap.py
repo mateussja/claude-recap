@@ -72,6 +72,7 @@ class FullPortuguese(Scenario):
     def test_exit_code_and_cards(self):
         self.assertEqual(self.proc.returncode, 0, self.proc.stdout + self.proc.stderr)
         self.assertEqual(self.data['cards'], build.CARD_ORDER)
+        self.assertEqual(self.data['extras'], build.EXTRA_ORDER)
 
     def test_language_and_name(self):
         self.assertEqual(self.data['meta']['lang'], 'pt-BR')
@@ -102,7 +103,7 @@ class FullPortuguese(Scenario):
         self.assertEqual((k['prs_total'], k['prs_merged'], k['prs_with_claude']), (self.exp['prs'], self.exp['prs_merged'], self.exp['prs_with_claude']))
 
     def test_period_filter(self):
-        names = [p['name'] for p in self.data['all_projects']]
+        names = [p['folder'] for p in self.data['all_projects']]
         self.assertNotIn('antigo', names)
         self.assertTrue(all(d['date'].startswith('2026-') for d in self.data['days']))
 
@@ -130,7 +131,7 @@ class FullPortuguese(Scenario):
     def test_config_drives_rebuild(self):
         cfg = build.load_config(self.out)
         cfg.update(hide_projects=['atlas'], rename_projects={'painel-vendas': 'Painel'}, words=['caprichado', 'painel', 'detalhes', 'hoje', 'página'],
-                   paid={'amount': 1200, 'currency': 'R$', 'note': 'em 12 faturas'}, skip_cards=['valor'])
+                   paid={'amount': 1200, 'currency': 'R$', 'note': 'em 12 faturas'}, skip_cards=['value', 'poster-prs'])
         build.save_config(self.out, cfg)
         p = run_cli(self.dir, 'build', '--out', self.out, '--no-render')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
@@ -139,7 +140,8 @@ class FullPortuguese(Scenario):
         shown = [x['name'] for x in d['projects']]
         self.assertNotIn('atlas', shown)
         self.assertIn('Painel', shown)
-        self.assertNotIn('valor', d['cards'])
+        self.assertNotIn('value', d['cards'])
+        self.assertNotIn('poster-prs', d['extras'])
         self.assertTrue(d['k']['words_curated'])
         self.assertEqual(sorted(w['word'] for w in d['words']), ['caprichado', 'detalhes', 'hoje', 'painel', 'página'])
         self.assertEqual([w['count'] for w in d['words']], sorted((w['count'] for w in d['words']), reverse=True))
@@ -149,7 +151,7 @@ class FullPortuguese(Scenario):
     @unittest.skipUnless(BROWSER, 'no Chromium-family browser on this machine')
     def test_images(self):
         files = sorted(os.listdir(os.path.join(self.out, 'stories')))
-        self.assertEqual(len(files), 14)
+        self.assertEqual(len(files), len(build.CARD_ORDER) + len(build.EXTRA_ORDER))
         for f in files:
             self.assertEqual(tuple(render._png_size(os.path.join(self.out, 'stories', f))), (1080, 1920), f)
         self.assertEqual([p for p in self.review['problems'] if p.startswith('Card')], [])
@@ -164,8 +166,8 @@ class CodeOnlyEnglish(Scenario):
         self.assertEqual(self.proc.returncode, 0, self.proc.stdout + self.proc.stderr)
         self.assertEqual(self.data['meta']['lang'], 'en')
         self.assertNotIn('prs', self.data['cards'])
-        self.assertIn('prs', self.data['skipped'])
-        for c in ('tokens', 'projetos', 'modelos', 'ferramentas', 'valor'):
+        self.assertIn('turned off', self.data['skipped']['prs'])
+        for c in ('tokens', 'projects', 'models', 'tools', 'value'):
             self.assertIn(c, self.data['cards'])
 
     @unittest.skipUnless(BROWSER, 'no Chromium-family browser on this machine')
@@ -179,7 +181,8 @@ class ChatOnlyLegacyExport(Scenario):
 
     def test_cards(self):
         self.assertEqual(self.proc.returncode, 0, self.proc.stdout + self.proc.stderr)
-        self.assertEqual(self.data['cards'], ['capa', 'conversas', 'calendario', 'horario', 'recordes', 'palavras', 'resumo'])
+        self.assertEqual(self.data['cards'], ['cover', 'conversations', 'prompts', 'calendar', 'clock', 'months', 'peak', 'records', 'words', 'summary'])
+        self.assertEqual(self.data['extras'], ['poster-prompts', 'poster-days', 'poster-streak'])
         self.assertEqual(self.data['k']['chat_convs'], self.exp['chat_convs'])
         self.assertEqual(self.data['k']['tokens_total'], 0)
 
@@ -193,8 +196,8 @@ class OneDay(Scenario):
 
     def test_builds_with_almost_nothing(self):
         self.assertEqual(self.proc.returncode, 0, self.proc.stdout + self.proc.stderr)
-        self.assertIn('capa', self.data['cards'])
-        self.assertIn('resumo', self.data['cards'])
+        self.assertIn('cover', self.data['cards'])
+        self.assertIn('summary', self.data['cards'])
 
 
 class Empty(Scenario):
@@ -203,6 +206,79 @@ class Empty(Scenario):
     def test_reports_nothing_to_show(self):
         self.assertEqual(self.proc.returncode, 2)
         self.assertIn('NOTHING TO SHOW', self.proc.stdout)
+
+
+class NamesAndLanguages(Scenario):
+    opts = {'lang': 'pt', 'days': 60, 'seed': 13}
+
+    def rebuild(self, **changes):
+        cfg = build.load_config(self.out)
+        cfg.update(changes)
+        build.save_config(self.out, cfg)
+        p = run_cli(self.dir, 'build', '--out', self.out, '--no-render')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        with open(os.path.join(self.out, 'site', 'index.html'), encoding='utf-8') as fh:
+            page = fh.read()
+        with open(os.path.join(self.out, 'data', 'review.json'), encoding='utf-8') as fh:
+            return page, json.load(fh), p.stdout
+
+    def test_default_keeps_names_on_the_projects_card_only(self):
+        page, rv, _ = self.rebuild(project_names='projects_card', anonymous_projects=[], lang='pt-BR')
+        self.assertEqual(rv['cards_that_print_real_project_names'], ['projects'])
+        self.assertEqual(rv['repos_printed'], [])
+        self.assertIn('"name":"atlas"', page)
+        self.assertNotIn('"repo":', page)
+        self.assertIn('"longest_session_project":null', page)
+
+    def test_anonymous_policy_removes_every_real_name_from_the_page(self):
+        page, rv, _ = self.rebuild(project_names='anonymous', lang='pt-BR')
+        self.assertEqual(rv['real_project_names_printed'], [])
+        for name in ('atlas', 'painel-vendas', 'api-pagamentos'):
+            self.assertNotIn(name, page)
+        self.assertIn('Projeto A', page)
+        self.assertNotIn('projects-anon', rv['extra_cards'])
+
+    def test_single_project_can_be_anonymous(self):
+        page, rv, _ = self.rebuild(project_names='all_cards', anonymous_projects=['atlas'], lang='pt-BR')
+        self.assertNotIn('"atlas"', page)
+        self.assertIn('painel-vendas', page)
+        self.assertNotIn('atlas', rv['repos_printed'])
+        self.assertIn('summary', rv['cards_that_print_real_project_names'])
+
+    def test_shipped_and_custom_languages(self):
+        page, rv, _ = self.rebuild(project_names='projects_card', anonymous_projects=[], lang='es')
+        self.assertEqual(rv['language_strings'], 'es')
+        self.assertIn('Mi año con Claude', page)
+        page, rv, out = self.rebuild(lang='fr')
+        self.assertIn('no built-in translation', rv['language_strings'])
+        self.assertIn('NOTE card text is in English', out)
+        with open(os.path.join(self.out, 'locale.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'brand': 'Mon année avec Claude', 'nd': {'one': '{n} jour', 'other': '{n} jours'}, 'reel': {'x': 'y'}}, fh)
+        page, rv, out = self.rebuild(lang='fr')
+        self.assertIn('Mon année avec Claude', page)
+        self.assertTrue(rv['language_strings'].startswith('locale.json'))
+        os.remove(os.path.join(self.out, 'locale.json'))
+
+    def test_locale_files_have_the_same_keys(self):
+        def keys(d, p=''):
+            out = set()
+            for k, v in d.items():
+                if isinstance(v, dict) and not set(v) <= {'zero', 'one', 'two', 'few', 'many', 'other'}:
+                    out |= keys(v, p + k + '.')
+                else:
+                    out.add(p + k)
+            return out
+        base = None
+        for name in sorted(os.listdir(build.LOCALES)):
+            with open(os.path.join(build.LOCALES, name), encoding='utf-8') as fh:
+                ks = keys(json.load(fh)) - {'_about'}
+            base = base or ks
+            self.assertEqual(ks, base, name)
+        with open(os.path.join(ROOT, 'assets', 'template.html'), encoding='utf-8') as fh:
+            tpl = fh.read()
+        import re
+        used = set(re.findall(r"T\('([A-Za-z.]+)'", tpl))
+        self.assertEqual(sorted(k for k in used if not k.endswith('.') and k not in base), [])
 
 
 class Ledger(unittest.TestCase):

@@ -244,3 +244,27 @@ def gh_login():
         return None
     login = (r.stdout or '').strip()
     return login if r.returncode == 0 and login else None
+
+
+def system_language():
+    """Language of the operating system as a code such as 'pt-BR', or None."""
+    try:
+        if sys.platform == 'darwin':
+            r = subprocess.run(['defaults', 'read', '-g', 'AppleLanguages'], capture_output=True, text=True, timeout=10)
+            m = re.search(r'"?([A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*)"?', r.stdout.replace('(', ''))
+            if m:
+                parts = m.group(1).split('-')
+                return parts[0] if len(parts) == 1 else parts[0] + '-' + parts[-1].upper() if len(parts[-1]) == 2 else parts[0]
+        if os.name == 'nt':
+            import ctypes
+            import locale
+            code = locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage())
+            if code:
+                return code.replace('_', '-')
+    except Exception:
+        pass
+    for var in ('LC_ALL', 'LC_MESSAGES', 'LANG'):
+        v = (os.environ.get(var) or '').split('.')[0]
+        if v and v not in ('C', 'POSIX'):
+            return v.replace('_', '-')
+    return None

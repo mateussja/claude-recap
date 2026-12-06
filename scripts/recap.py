@@ -6,6 +6,7 @@
   recap.py build                  rebuild page and images after editing config.json (fast, no rescan)
   recap.py fetch-export [FILE]    open the needed download links of a claude.ai export manifest
   recap.py open-link URL          check that an export link is a Claude link, then open it in the browser
+  recap.py reel                   render the video (Reel) from the last build
 """
 import argparse
 import json
@@ -58,12 +59,13 @@ def cmd_doctor(a):
             pass
     found = discover.find_exports(list(cfg['export_paths']) + list(a.export or []), scan_downloads=not a.no_export_scan)
     kinds, pending = export_state(found)
-    login = discover.gh_login()
+    login = None if (a.no_github or not cfg['github']) else discover.gh_login()
     browser = discover.find_browser()
     cleanup = discover.cleanup_days(dirs)
+    syslang = discover.system_language()
     start, end = collect.period(a.year, a.since, a.until)
     rep = {
-        'version': __version__, 'python': sys.version.split()[0], 'platform': sys.platform, 'out': out,
+        'version': __version__, 'python': sys.version.split()[0], 'platform': sys.platform, 'out': out, 'system_language': syslang,
         'period': {'start': start.isoformat(), 'end': end.isoformat()},
         'claude_code': {'dirs': dirs, 'files': len(files), 'bytes': size,
                         'oldest_file': datetime.fromtimestamp(min(mt)).date().isoformat() if mt else None,
@@ -72,7 +74,7 @@ def cmd_doctor(a):
         'export': {'found': sorted(kinds), 'archives': [x['path'] for x in found['archives']], 'folders': [x['path'] for x in found['folders']],
                    'manifests': [{'path': m['path'], 'expired': m['expired'], 'age_hours': m['age_hours'],
                                   'pending': [f['category'] for mm, f in pending if mm is m]} for m in found['manifests']]},
-        'github': {'login': login}, 'browser': browser,
+        'github': {'login': login, 'skipped': bool(a.no_github or not cfg['github'])}, 'browser': browser,
         'previous_run': os.path.isfile(os.path.join(out, 'data', 'raw.json')),
     }
     steps = []
@@ -88,8 +90,8 @@ def cmd_doctor(a):
             steps.append('The export manifest found has expired links. Ask the person to request a new export.')
         else:
             steps.append('No claude.ai export found. Optional but recommended: it adds chat history for the whole period (see references/export.md).')
-    if not login:
-        steps.append('GitHub pull requests will be skipped (gh CLI missing or not logged in). Optional: `gh auth login`.')
+    if not login and not rep['github']['skipped']:
+        steps.append('GitHub pull requests will be skipped (gh CLI missing or not signed in). Optional: `gh auth login`.')
     if not browser:
         steps.append('No Chrome, Edge, Brave or Chromium found: the page is built but PNG images are not. Set CLAUDE_RECAP_BROWSER or install one.')
     steps.append('Run `recap.py run` to build the recap with what is available now.')
@@ -101,7 +103,7 @@ def cmd_doctor(a):
     say('claude-recap %s  |  Python %s  |  %s' % (__version__, rep['python'], sys.platform))
     say('Period              %s to %s' % (start, end))
     if files:
-        say('Claude Code         FOUND  %d transcript files, %s, last written %s to %s' % (len(files), human_size(size), cc['oldest_file'], cc['newest_file']))
+        say('Claude Code         FOUND  %d transcript files, %s (files last modified between %s and %s; the run reports the real first day)' % (len(files), human_size(size), cc['oldest_file'], cc['newest_file']))
         say('  cleanupPeriodDays %s' % ('NOT SET (default: transcripts older than 30 days are deleted)' if cleanup is None else cleanup))
     else:
         say('Claude Code         NOT FOUND  (looked in %s)' % (', '.join(dirs) or '~/.claude/projects'))
@@ -114,7 +116,8 @@ def cmd_doctor(a):
         say('claude.ai export    MANIFEST ONLY  %s (%s)' % (m['path'], 'links expired' if m['expired'] else 'links still valid'))
     else:
         say('claude.ai export    NOT FOUND')
-    say('GitHub (gh)         ' + ('READY  ' + login if login else 'NOT AVAILABLE'))
+    say('GitHub (gh)         ' + ('SKIPPED' if rep['github']['skipped'] else 'READY  ' + login if login else 'NOT AVAILABLE'))
+    say('System language     %s' % (syslang or 'unknown'))
     say('Browser for images  ' + (browser or 'NOT FOUND'))
     say('Output folder       %s%s' % (out, '  (has a previous run)' if rep['previous_run'] else ''))
     say('')
@@ -125,14 +128,16 @@ def cmd_doctor(a):
 
 
 def do_build(out, raw, cfg, no_render, today=None):
+    lang = build.pick_lang(cfg, raw, discover.system_language())
+    strings, source = build.load_strings(lang, out)
     try:
-        data = build.compute(raw, cfg, today)
+        data = build.compute(raw, cfg, today, strings, lang)
     except ValueError as e:
         say('NOTHING TO SHOW: %s' % e)
         say('Check `recap.py doctor`. A claude.ai export or Claude Code transcripts in the period are needed.')
         return 2
-    index = build.write_page(out, data)
-    rv = build.review(data, raw)
+    index = build.write_page(out, data, strings)
+    rv = build.review(data, raw, source)
     files = build.card_files(data)
     problems, sheets = [], []
     browser = None if no_render else discover.find_browser()
@@ -144,8 +149,8 @@ def do_build(out, raw, cfg, no_render, today=None):
             if not pr.get('fonts'):
                 problems.append('Web fonts did not load (offline?). Images use fallback fonts; run again when online.')
             for cid in pr.get('overflow') or []:
-                problems.append('Card "%s" has text outside its area. Shorten a name with rename_projects, or hide it.' % cid)
-        _written, errs = render.render(browser, index, files, os.path.join(out, 'stories'), log=say)
+                problems.append('Card "%s" has text outside its area. Shorten the text involved (a project name with rename_projects, a translated string in locale.json), or leave the card out with skip_cards.' % cid)
+        _written, errs = render.render(browser, index, files, os.path.join(out, 'stories'), log=None)
         problems += errs
         sheets = render.contact_sheets(browser, index, files, os.path.join(out, 'data', 'sheets'))
     elif not no_render:
@@ -157,18 +162,23 @@ def do_build(out, raw, cfg, no_render, today=None):
 
     k = data['k']
     say('')
-    say('RECAP BUILT  %s to %s  |  language %s  |  name on cards: %s' % (k['first'], k['last'], data['meta']['lang'], data['meta']['name'] or '(none)'))
+    say('RECAP BUILT  %s to %s  |  language %s (card text: %s)  |  name on cards: %s' % (k['first'], k['last'], lang, source, data['meta']['name'] or '(none)'))
     say('  tokens %s | conversations %s (Claude Code %s, claude.ai %s, Design %s) | prompts %s' % (
         format(k['tokens_total'], ','), k['conversations'], k['sessions_code'], k['chat_convs'], k['design_chats'], k['prompts']))
     say('  active days %s of %s | best streak %s | active hours %s | PRs %s (%s merged) | list-price value US$ %s' % (
         k['active_days'], k['span_days'], k['streak_best'], k['hours_active'], k['prs_total'], k['prs_merged'], format(k['cost_usd'], ',')))
-    say('  cards (%d): %s' % (len(data['cards']), ', '.join(data['cards'])))
+    say('  story (%d cards): %s' % (len(data['cards']), ', '.join(data['cards'])))
+    say('  extras (%d): %s' % (len(data['extras']), ', '.join(data['extras']) or '(none)'))
     for cid, reason in data['skipped'].items():
         say('  left out: %s (%s)' % (cid, reason))
-    say('  projects on cards: ' + (', '.join(rv['projects_on_cards']) or '(none)'))
-    if rv['repos_on_card']:
-        say('  repositories on card: ' + ', '.join(rv['repos_on_card']))
+    say('  project names: policy "%s". Real names printed: %s%s' % (
+        data['meta']['names'], ', '.join(rv['real_project_names_printed']) or '(none)',
+        ' (only on: %s)' % ', '.join(rv['cards_that_print_real_project_names']) if rv['real_project_names_printed'] else ''))
+    if rv['repos_printed']:
+        say('  repository names printed: ' + ', '.join(rv['repos_printed']))
     say('  words on card%s: %s' % (' (automatic, curate them)' if not k['words_curated'] else '', ', '.join(w['word'] for w in data['words']) or '(none)'))
+    if source.startswith('en (no built-in'):
+        say('  NOTE card text is in English: no translation shipped for "%s". Translate assets/locales/en.json into <out>/locale.json and run build (see SKILL.md, "Language").' % lang)
     for w in data['warnings']:
         say('  WARNING ' + w)
     for p in problems:
@@ -176,7 +186,7 @@ def do_build(out, raw, cfg, no_render, today=None):
     say('')
     say('Page    ' + index)
     if browser:
-        say('Images  ' + os.path.join(out, 'stories') + '  (%d PNG, 1080x1920)' % len(files))
+        say('Images  ' + os.path.join(out, 'stories') + '  (%d PNG, 1080x1920: story first, extras after)' % len(files))
     if sheets:
         say('Sheets  ' + ', '.join(sheets) + '  (all cards side by side: look at them before showing the result)')
     say('Review  ' + os.path.join(out, 'data', 'review.json') + '  (names and words to confirm with the person before sharing)')
@@ -191,6 +201,8 @@ def cmd_run(a):
         cfg['name'] = a.name
     if a.lang:
         cfg['lang'] = a.lang
+    if a.names:
+        cfg['project_names'] = a.names
     for p in a.extra_dir or []:
         if p not in cfg['extra_dirs']:
             cfg['extra_dirs'].append(p)
@@ -292,10 +304,12 @@ def main(argv=None):
     p = sub.add_parser('doctor', help='show data sources, tools and next steps')
     common(p)
     p.add_argument('--json', action='store_true')
+    p.add_argument('--no-github', action='store_true', help='do not call gh')
     p = sub.add_parser('run', help='collect, build and render')
     common(p)
     p.add_argument('--name', help='name printed on the cards')
-    p.add_argument('--lang', choices=['pt-BR', 'en', 'auto'])
+    p.add_argument('--lang', help="language of the cards: a code such as pt-BR, en, es, fr, de, ja; 'auto' guesses")
+    p.add_argument('--names', choices=list(build.NAME_POLICIES), help='where real project names may appear (default: projects_card)')
     p.add_argument('--no-github', action='store_true')
     p.add_argument('--no-render', action='store_true', help='build the page only, no PNG images')
     p.add_argument('--prs-file', help=argparse.SUPPRESS)
@@ -309,10 +323,23 @@ def main(argv=None):
     p.add_argument('--dry-run', action='store_true')
     p = sub.add_parser('open-link', help='validate and open an export link from the e-mail')
     p.add_argument('url')
+    p = sub.add_parser('reel', help='render the video (Reel) from the last build', conflict_handler='resolve')
+    p.add_argument('--out', default=DEFAULT_OUT)
+    try:
+        from claude_recap import reel as reel_mod
+        reel_mod.add_arguments(p)
+    except ImportError:
+        reel_mod = None
     a = ap.parse_args(argv)
     if not a.cmd:
         ap.print_help()
         return 0
+    if a.cmd == 'reel':
+        if reel_mod is None:
+            say('The reel module is missing from this copy of claude-recap.')
+            return 2
+        a.out = os.path.abspath(os.path.expanduser(a.out))
+        return reel_mod.run(a)
     return {'doctor': cmd_doctor, 'run': cmd_run, 'build': cmd_build, 'fetch-export': cmd_fetch, 'open-link': cmd_open}[a.cmd](a)
 
 

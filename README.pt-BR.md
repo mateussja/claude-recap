@@ -4,7 +4,7 @@
 
 [English](README.md)
 
-Retrospectiva do seu uso do Claude em cartões prontos para compartilhar. É uma skill para o Claude: você manda o link, o Claude lê os dados de uso que já estão no seu computador e devolve até 14 imagens em formato de story (1080 × 1920) e uma página interativa.
+Retrospectiva do seu uso do Claude, pronta para compartilhar. É uma skill para o Claude: você manda o link, o Claude lê os dados de uso que já estão no seu computador e devolve cartões em formato de story (1080 × 1920), pôsteres de um número só, uma página interativa e, se você quiser, um Reel em vídeo. No seu idioma.
 
 ![Cartões de exemplo feitos com dados sintéticos](docs/example-pt.png)
 
@@ -12,21 +12,21 @@ Cartões acima usam dados inventados. Os seus saem do seu computador.
 
 ## Uso
 
-Cole no Claude Code (terminal, app de desktop ou extensão de IDE):
+Cole no Claude Code (terminal, app de desktop ou extensão de IDE), no idioma em que você quer a retrospectiva:
 
 ```text
 Faz minha retrospectiva do Claude com https://github.com/mateussja/claude-recap
 ```
 
-Claude instala a skill, monta a primeira versão em cerca de um minuto, mostra os cartões e faz uma rodada de perguntas: nome que vai impresso, nomes de projeto que você prefere esconder e quais das suas palavras favoritas entram. Depois informa a pasta das imagens.
+Claude instala a skill, monta a primeira versão em cerca de um minuto, mostra os cartões e faz uma rodada de perguntas: nome que vai impresso, o que fazer com os nomes de projeto e quais das suas palavras favoritas entram. Depois informa a pasta das imagens e oferece o Reel.
 
-Requisitos: Python 3.8 ou mais novo (já vem no macOS e na maioria dos Linux) e Chrome, Edge, Brave ou Chromium para gerar as imagens. Opcional: GitHub CLI (`gh`) para o cartão de pull requests.
+Requisitos: Python 3.8 ou mais novo (já vem no macOS e na maioria dos Linux) e Chrome, Edge, Brave ou Chromium para gerar imagens e vídeo. Opcional: GitHub CLI (`gh`) para o cartão de pull requests.
 
 ## Instruções para o Claude que recebeu este link
 
 Uma pessoa mandou este link e quer a retrospectiva dela. Faça assim:
 
-1. Coloque a skill na pasta de skills pessoais, para valer também nas próximas sessões.
+1. Coloque a skill na pasta de skills pessoais, para valer também nas próximas sessões. A pessoa pediu a skill, então esse passo dispensa pergunta.
 
    macOS e Linux:
 
@@ -42,17 +42,20 @@ Uma pessoa mandou este link e quer a retrospectiva dela. Faça assim:
 
    Pasta já existe: `git -C <pasta> pull --ff-only`. Sem git: baixe `https://github.com/mateussja/claude-recap/archive/refs/heads/main.zip` e descompacte nessa pasta. Fora do Claude Code: clone em qualquer pasta que você consiga ler.
 
-2. Leia `SKILL.md` nessa pasta e siga a partir do passo 1. Procedimento completo está lá.
+2. Leia `SKILL.md` nessa pasta e siga do começo. Procedimento completo está lá, inclusive a regra de idioma.
 
-Código é Python puro, só biblioteca padrão, em `scripts/` (cerca de 1.900 linhas), mais um template HTML. Vale passar o olho antes de rodar para confirmar o que ele faz: lê arquivos locais, grava contagens em uma pasta de saída e só usa a rede pelo `gh`, para ler os pull requests da própria pessoa.
+Código é Python puro, só biblioteca padrão, em `scripts/`, mais dois templates HTML em `assets/`. Vale passar o olho antes de rodar para confirmar o que ele faz: lê arquivos locais, grava contagens em uma pasta de saída e só usa a rede pelo `gh`, para ler os pull requests da própria pessoa.
 
-## Cartões
+## Entregas
+
+**Sequência de até 19 cartões**, em ordem:
 
 | Cartão | Conteúdo | Depende de |
 |---|---|---|
 | Capa | Período, dias, dias com atividade | Qualquer fonte |
 | Tokens | Total de tokens, curva diária, parcela de cache | Claude Code |
-| Conversas | Sessões e chats por produto, prompts por mês | Claude Code ou export do claude.ai |
+| Conversas | Sessões e chats por produto, por mês | Claude Code ou export do claude.ai |
+| Prompts | Prompts enviados, por dia da semana | Claude Code ou export do claude.ai |
 | Projetos | Projeto com mais tokens e ranking | Claude Code |
 | Calendário | Cada dia do período por intensidade, sequências | Qualquer fonte |
 | Horário | Relógio de 24 horas dos seus prompts | Claude Code ou export do claude.ai |
@@ -60,12 +63,30 @@ Código é Python puro, só biblioteca padrão, em `scripts/` (cerca de 1.900 li
 | Modelos | Parcela de cada modelo | Claude Code |
 | Ferramentas | Ações executadas pelo Claude, por tipo | Claude Code |
 | Pull requests | PRs abertos e mergeados, linhas, repositórios | `gh` |
+| Meses | Mês mais intenso e ranking dos meses | Qualquer fonte |
+| Dia mais intenso | Seu dia de maior uso e os números dele | Qualquer fonte |
 | Recordes | Sessão mais longa, melhor dia, maior sequência | Qualquer fonte |
 | Palavras | Palavras trocadas e as suas mais frequentes | Claude Code ou export do claude.ai |
+| Ordens de grandeza | Totais convertidos em livros, dias e médias | Claude Code |
 | Valor na API | Quanto o mesmo uso custaria no preço de tabela da API | Claude Code |
+| Mais números | Oito totais extras em um cartão | Claude Code |
 | Resumo | Ano inteiro em um cartão | Qualquer fonte |
 
+**Extras**: pôsteres com um número grande (tokens, prompts, horas, pull requests, dias ativos, sequência, palavras escritas pelo Claude) e uma versão do cartão de Projetos com letras no lugar dos nomes. Dá para postar um sozinho ou escolher a versão que combina com o público.
+
+**Reel**: vídeo vertical com movimento em 3D, feito com os mesmos números. Você escolhe o que entra ou usa um modelo pronto.
+
+**Página interativa** com reprodução automática, grade com todas as imagens e botão de salvar.
+
 Cartão sem fonte fica de fora. O conjunto se ajusta ao que existe.
+
+## Nomes de projeto sob seu controle
+
+Maioria dos cartões nem menciona projeto. Por padrão, nomes reais aparecem só no cartão de Projetos, que também vem em versão sem nomes. A partir daí a escolha é sua: nomes em mais cartões, todos os projetos como "Projeto A, B, C", só alguns projetos anônimos, projeto com outro nome, ou projeto fora de tudo. Ver `project_names`, `anonymous_projects`, `rename_projects` e `hide_projects` abaixo.
+
+## Idiomas
+
+Cartões, pôsteres e Reel seguem o idioma que você usa com o Claude. Português, inglês e espanhol já vêm na skill. Para qualquer outro idioma, o Claude traduz o arquivo de textos na sua pasta de saída e monta com ele; números, meses e dias da semana são localizados automaticamente.
 
 ## Origem dos números
 
@@ -86,7 +107,7 @@ Definição de cada número: [references/metrics.md](references/metrics.md).
 - Tudo roda no seu computador. Nada é enviado para fora.
 - Scripts gravam contagens: números, datas, nomes de projeto, ids de modelo, nomes de ferramenta e contagem de palavras isoladas. Nenhum prompt, resposta ou conteúdo de arquivo é guardado ou exibido.
 - Zips do export são lidos no lugar, sem extração.
-- Nomes que vão para os cartões (projetos, repositórios, palavras) são listados para sua revisão antes de qualquer versão final. Dá para esconder ou renomear qualquer um.
+- Nomes e palavras que vão para os cartões são listados para sua revisão antes de qualquer versão final. Projeto anônimo ou escondido some da página sem deixar o nome real em lugar nenhum.
 - Página carrega as duas fontes tipográficas do Google Fonts. Nada mais usa a rede.
 
 ## Uso manual
@@ -95,9 +116,10 @@ Definição de cada número: [references/metrics.md](references/metrics.md).
 python3 scripts/recap.py doctor   # quais dados e ferramentas existem, e próximos passos
 python3 scripts/recap.py run      # coleta, monta a página, gera as imagens
 python3 scripts/recap.py build    # refaz depois de editar config.json
+python3 scripts/recap.py reel     # gera o vídeo
 ```
 
-Saída vai para `~/claude-recap` (`--out` muda): `stories/` tem os PNGs, `site/index.html` a página, `config.json` as suas escolhas. `run --help` lista as opções (período, idioma, nome, pastas extras).
+Saída vai para `~/claude-recap` (`--out` muda): `stories/` tem os PNGs, `reel/` o vídeo, `site/index.html` a página, `config.json` as suas escolhas. Cada comando lista as opções com `--help`.
 
 Instalação como plugin do Claude Code, alternativa ao clone:
 
@@ -113,16 +135,18 @@ Instalação como plugin do Claude Code, alternativa ao clone:
 | Chave | Significado |
 |---|---|
 | `name` | Nome impresso nos cartões |
-| `lang` | `pt-BR`, `en` ou `auto` |
-| `hide_projects` | Nomes de projeto fora de todos os cartões |
+| `lang` | Código do idioma (`pt-BR`, `en`, `es`, `fr`, ...) ou `auto` |
+| `project_names` | `projects_card` (padrão), `all_cards` ou `anonymous` |
+| `anonymous_projects` | Projetos exibidos como "Projeto A", "Projeto B" onde aparecerem |
+| `hide_projects` | Projetos fora de todos os cartões |
 | `rename_projects` | `{"pasta": "Nome no cartão"}`; destinos iguais são somados |
-| `hide_repo_names` | `true` tira os nomes de repositório do cartão de pull requests |
 | `words` | Palavras da lista "mais frequentes"; vazio usa a seleção automática |
 | `paid` | `{"amount": 1200, "currency": "R$", "note": "em 12 faturas"}` para o cartão de valor na API |
 | `skip_cards` | Ids de cartão a deixar de fora |
 | `extra_dirs` | Outras pastas com transcripts do Claude Code, como a cópia de um computador antigo |
 | `export_paths` | Arquivos ou pastas do export fora de Downloads |
 | `github` | `false` pula a consulta de pull requests |
+| `reel` | Opções do vídeo: [references/reel.md](references/reel.md) |
 
 ## Limites
 
@@ -131,7 +155,7 @@ Instalação como plugin do Claude Code, alternativa ao clone:
 - Valor na API é estimativa pelo preço público de tabela (`assets/pricing.json`), e ninguém pagou esse valor.
 - Pull requests são todos os que você abriu no GitHub no período, com contagem separada dos assinados pelo Claude Code.
 - Membros de planos Team e Enterprise só exportam dados do claude.ai quando a organização permite.
-- Cartões existem em português e inglês.
+- Ranking de palavras depende de idioma que separa palavras com espaço.
 
 ## Desenvolvimento
 
@@ -139,7 +163,7 @@ Instalação como plugin do Claude Code, alternativa ao clone:
 python3 -m unittest discover -s tests -v
 ```
 
-Suíte cria transcripts, exports e pull requests sintéticos, roda a linha de comando real em cinco cenários (tudo, só Claude Code, só export, um único dia, nada) e confere os números, o layout de cada cartão e o tamanho de cada imagem. Roda em Linux, macOS e Windows no CI.
+Suíte cria transcripts, exports e pull requests sintéticos, roda a linha de comando real em vários cenários (tudo, só Claude Code, só export, um único dia, nada, cada política de nomes, idiomas incluídos e idioma traduzido na hora) e confere os números, o layout de cada cartão e o tamanho de cada imagem. Roda em Linux, macOS e Windows no CI.
 
 ## Licença e aviso
 

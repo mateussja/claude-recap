@@ -8,7 +8,7 @@ import random
 import zipfile
 from datetime import datetime, timedelta, timezone
 
-PT = 'quero que você deixe isso caprichado para a página do painel ficar pronta hoje com todos os detalhes revisados'.split()
+PT = 'preciso que você deixe isso organizado para a página do painel ficar pronta hoje com todos os detalhes revisados'.split()
 EN = 'please make this page polished and ready today with every detail of the dashboard reviewed again'.split()
 MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-4-5-20251001', 'claude-opus-4-8']
 TOOLS = ['Bash', 'Read', 'Edit', 'Grep', 'WebSearch', 'Agent', 'mcp__github__create_issue', 'TodoWrite']
@@ -26,7 +26,7 @@ def make(root, lang='pt', days=120, end=(2026, 12, 6), seed=7, projects=('atlas'
     exp = {'sessions': 0, 'prompts_code': 0, 'tokens': 0, 'tool_calls': 0, 'auto_prompts': 0, 'signature': 0, 'words_user_code': 0,
            'chat_convs': 0, 'prompts_chat': 0, 'design_chats': 0, 'prompts_design': 0, 'prs': 0, 'prs_merged': 0, 'prs_with_claude': 0,
            'code_days': set(), 'chat_days': set(), 'history_prompts': 0}
-    sig = 'caprichado' if lang == 'pt' else 'polished'
+    sig = 'organizado' if lang == 'pt' else 'polished'
     os.makedirs(root, exist_ok=True)
     cdir = os.path.join(root, 'claude')
     os.makedirs(os.path.join(cdir, 'projects'), exist_ok=True)

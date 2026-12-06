@@ -2,7 +2,7 @@
   "name": "recap",
   "version": "1.0.0",
   "description": "A year in review of your Claude usage as shareable story cards, built from data on your own machine.",
-  "author": {"name": "Mateus Almeida", "url": "https://github.com/mateussja"},
+  "author": {"name": "mateussja", "url": "https://github.com/mateussja"},
   "homepage": "https://github.com/mateussja/claude-recap",
   "repository": "https://github.com/mateussja/claude-recap",
   "license": "MIT",

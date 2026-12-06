@@ -1,7 +1,7 @@
 {
   "name": "mateussja-recap",
   "owner": {
-    "name": "Mateus Almeida"
+    "name": "mateussja"
   },
   "metadata": {
     "description": "claude-recap: a year in review of your Claude usage, built on your own machine.",

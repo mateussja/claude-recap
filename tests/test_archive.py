@@ -135,7 +135,7 @@ class SnapshotKeepsHistory(unittest.TestCase):
                 with open(os.path.join(folder, n), encoding='utf-8') as fh:
                     blob += fh.read()
         self.assertNotIn('/Users/ana', blob)                             # no file path, only hashes
-        self.assertNotIn(' caprichado ', blob)                            # no sentence, only single words with counts
+        self.assertNotIn(' organizado ', blob)                            # no sentence, only single words with counts
 
     def test_recap_after_cleanup_matches_recap_before(self):
         self.assertGreater(self.deleted, 20)

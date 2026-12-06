@@ -93,7 +93,7 @@ python3 "SKILL_DIR/scripts/recap.py" build
   "anonymous_projects": ["client-x"],
   "hide_projects": ["Downloads"],
   "rename_projects": {"acme-internal-api": "API", "api-v2": "API"},
-  "words": ["tipo", "basicamente", "bora", "capricha", "enfim", "olha", "super", "jeito", "exatamente"],
+  "words": ["basicamente", "bora", "olha", "beleza", "então", "show", "massa", "valeu", "certinho"],
   "paid": {"amount": 1200, "currency": "US$", "note": "12 invoices"},
   "skip_cards": [],
   "timeline": true,

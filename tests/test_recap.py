@@ -110,7 +110,7 @@ class FullPortuguese(Scenario):
     def test_word_counts(self):
         with open(os.path.join(self.out, 'data', 'raw.json'), encoding='utf-8') as fh:
             counts = dict(json.load(fh)['word_counts'])
-        self.assertEqual(counts['caprichado'], self.exp['signature'])
+        self.assertEqual(counts['organizado'], self.exp['signature'])
         self.assertNotIn('que', [w for w, _c in self.review['word_candidates']])
 
     def test_no_conversation_text_in_outputs(self):
@@ -130,7 +130,7 @@ class FullPortuguese(Scenario):
 
     def test_config_drives_rebuild(self):
         cfg = build.load_config(self.out)
-        cfg.update(hide_projects=['atlas'], rename_projects={'painel-vendas': 'Painel'}, words=['caprichado', 'painel', 'detalhes', 'hoje', 'página'],
+        cfg.update(hide_projects=['atlas'], rename_projects={'painel-vendas': 'Painel'}, words=['organizado', 'painel', 'detalhes', 'hoje', 'página'],
                    paid={'amount': 1200, 'currency': 'R$', 'note': 'em 12 faturas'}, skip_cards=['value', 'poster-prs'])
         build.save_config(self.out, cfg)
         p = run_cli(self.dir, 'build', '--out', self.out, '--no-render')
@@ -143,7 +143,7 @@ class FullPortuguese(Scenario):
         self.assertNotIn('value', d['cards'])
         self.assertNotIn('poster-prs', d['extras'])
         self.assertTrue(d['k']['words_curated'])
-        self.assertEqual(sorted(w['word'] for w in d['words']), ['caprichado', 'detalhes', 'hoje', 'painel', 'página'])
+        self.assertEqual(sorted(w['word'] for w in d['words']), ['detalhes', 'hoje', 'organizado', 'painel', 'página'])
         self.assertEqual([w['count'] for w in d['words']], sorted((w['count'] for w in d['words']), reverse=True))
         with open(os.path.join(self.out, 'site', 'index.html'), encoding='utf-8') as fh:
             self.assertNotIn('"atlas"', fh.read())

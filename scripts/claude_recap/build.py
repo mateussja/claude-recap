@@ -486,7 +486,7 @@ def slim(data):
         'days': [{k: r[k] for k in ('date', 'tokens', 'hours', 'prompts', 'activity', 'prs_opened', 'active')} for r in data['days']],
         'months': [{k: m[k] for k in ('month', 'prompts', 'tokens', 'convs')} for m in data['months']],
         'models': [{k: m[k] for k in ('name', 'family', 'tokens', 'cost_usd')} for m in data['models']],
-        'projects': [{k: p[k] for k in ('name', 'alias', 'anon', 'tokens', 'sessions', 'prompts', 'active_h')} for p in data['projects']],
+        'projects': [{k: p[k] for k in ('name', 'alias', 'anon', 'tokens', 'sessions', 'prompts', 'active_h')} for p in data['projects'][:6]],
         'tools': data['tools'], 'hours': data['hours'], 'weekdays': data['weekdays'], 'words': data['words'], 'repos': data['repos'],
     }
 

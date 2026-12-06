@@ -150,18 +150,24 @@ A hidden or anonymous project is treated the same way when it appears as a repos
 
 ## Reel
 
-A vertical video (1080x1920, MP4) with 3D motion built from the same numbers. Offer it after the cards are approved.
+A vertical video (1080x1920, 30 fps, H.264 MP4, no audio) with 3D motion built from the same numbers. Offer it after the cards are approved.
 
-1. Ask what goes in, proposing a default. Presets: `numbers` (default: the main numbers, no project names), `full` (adds projects and records), `short` (about 14 seconds). Or an explicit list with `--scenes`, for example `--scenes intro,prompts,days,hours,words`.
-2. Render:
+1. Ask what goes in, proposing a default. Presets:
+   - `numbers` (default, about 31 seconds): intro, tokens, prompts, days, hours, models, tools, prs, words, value, summary. No project names.
+   - `full` (about 37 seconds): adds `projects` and `records`. `projects` is the only scene that prints project names, as they appear on the cards (hidden, renamed and anonymous projects are respected).
+   - `short` (about 14 seconds): intro, tokens, days, summary.
+   - Or an exact list, for example `--scenes intro,prompts,days,hours,words`. A scene without data is skipped and the command says which.
+2. Render (about 10 seconds):
 
 ```bash
 python3 "SKILL_DIR/scripts/recap.py" reel --preset numbers
 ```
 
-3. Look at the frames or the poster image the command reports, the same way you look at the sheets, then tell the person where the file is.
+3. Read the poster image the command reports (`reel/claude-recap-reel-<preset>.png`), the same way you look at the sheets. For a closer check, `--frames 2,8,15,25` writes those moments as single images. Then tell the person where the MP4 is, how long it runs and which scenes it has. The file has no audio: music is added in the Instagram or TikTok editor.
 
-The Reel ends with a short sign-off showing the name of the skill and its address, so viewers can find it. It is on by default; `--no-outro` removes it when the person prefers the video without it. Options can also live in `config.json` under `"reel"`. The page `site/reel.html` lets the person preview, switch scenes on and off and generate the video in their own browser. Scenes, options, timings and troubleshooting: `references/reel.md`.
+The Reel ends with a short sign-off showing the name of the skill and its address, so viewers can find it. It is on by default; `--no-outro` removes it when the person prefers the video without it. Options can also live in `config.json` under `"reel"`.
+
+`CANNOT RENDER HERE` (exit code 3) means this machine has no browser able to encode the video. Open `site/reel.html` in the person's own Chrome or Edge: the page plays the Reel, lets them switch scenes on and off and has a button that generates and downloads the MP4. Offer the same page when the person wants to try combinations themselves. Scenes, options and troubleshooting: `references/reel.md`.
 
 ## claude.ai export
 

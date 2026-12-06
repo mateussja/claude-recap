@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
+<style>
+/* Player on the left, options on the right. The video itself is drawn on the 1080x1920 canvas. */
+:root{color-scheme:dark;--ivory:#FAF9F5;--ink:#141413;--clay:#D97757;--page:#0C0C0B;--line:rgba(250,249,245,.16);
+  --sans:'DM Sans',-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif;--serif:'Newsreader',Georgia,'Times New Roman',serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--page);color:var(--ivory);font-family:var(--sans);display:flex;align-items:center;justify-content:center;gap:28px;padding:18px;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+.player{display:flex;flex-direction:column;align-items:center;gap:10px;flex:none}
+#view{display:block;height:min(calc(100vh - 96px),calc((100vw - 36px)*16/9));aspect-ratio:9/16;border-radius:18px;background:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.bar{display:flex;align-items:center;gap:10px;width:100%;max-width:420px}
+.bar button{height:36px;min-width:84px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:rgba(250,249,245,.07);font-size:13px;font-weight:600;cursor:pointer}
+.bar button:hover{background:rgba(250,249,245,.14)}
+.bar input[type=range]{flex:1;min-width:0;accent-color:var(--clay)}
+.bar span{font-size:12px;opacity:.65;font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
+.panel{width:330px;max-height:calc(100vh - 36px);overflow:auto;display:flex;flex-direction:column;gap:16px;padding:22px;border-radius:18px;border:1px solid var(--line);background:rgba(250,249,245,.04);flex:none}
+[hidden]{display:none!important}
+.panel>*{flex:none}
+.panel h1{font-family:var(--serif);font-weight:500;font-size:26px;letter-spacing:-.01em;margin:0}
+.panel label.f{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.9}
+.panel label.f>span{opacity:.65}
+.panel select{height:38px;border-radius:10px;border:1px solid var(--line);background:#1c1c1a;padding:0 10px;font-size:14px;font-weight:500;letter-spacing:0;text-transform:none}
+.panel input[type=range]{accent-color:var(--clay)}
+.scenes{display:flex;flex-direction:column;gap:2px}
+.scenes label{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;padding:5px 2px;cursor:pointer}
+.scenes input{accent-color:var(--clay);width:16px;height:16px;flex:none}
+.gen{height:44px;border-radius:22px;border:0;background:var(--clay);color:var(--ink);font-size:15px;font-weight:700;cursor:pointer}
+.gen:hover{background:#E08A6C}
+.gen[disabled]{opacity:.6;cursor:default}
+.gen:focus-visible,.bar button:focus-visible,.panel select:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
+.msg{font-size:13px;line-height:1.45;opacity:.75;margin:0}
+.dl{display:inline-flex;align-items:center;justify-content:center;height:40px;border-radius:20px;border:1px solid var(--clay);color:var(--clay);font-size:14px;font-weight:700;text-decoration:none}
+body.auto{padding:0;display:block;background:#000}
+body.auto .panel,body.auto .bar{display:none}
+body.auto #view{height:100vh;border-radius:0;box-shadow:none}
+@media (max-width:820px){body{flex-direction:column;overflow:auto;height:auto;min-height:100%}#view{height:auto;width:min(100%,420px)}.panel{width:min(100%,420px);max-height:none}}
+</style>
+</head>
+<body>
+<div class="player">
+  <canvas id="view" width="1080" height="1920"></canvas>
+  <div class="bar"><button type="button" id="bplay"></button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="time"><span id="clock"></span></div>
+</div>
+<aside class="panel" id="panel">
+  <h1 id="ptitle"></h1>
+  <label class="f"><span id="lpreset"></span><select id="preset"></select></label>
+  <div><label class="f"><span id="lscenes"></span></label><div class="scenes" id="scenes"></div></div>
+  <label class="f"><span id="lsec"></span><input type="range" id="sec" min="1.8" max="5" step="0.1"></label>
+  <button type="button" class="gen" id="gen"></button>
+  <p class="msg" id="status"></p>
+  <a class="dl" id="dl" hidden></a>
+  <p class="msg" id="hint"></p>
+</aside>
+<script>
+'use strict';
+const DATA = /*__DATA__*/null;
+const OPTS = /*__OPTS__*/null;
+const L = /*__L__*/null;
+const W = 1080, H = 1920, FPS = OPTS.fps || 30, XF = 0.5;
+const K = DATA.k, M = DATA.meta, LANG = M.lang || 'en';
+const C = {ivory: '#FAF9F5', ink: '#141413', clay: '#D97757', clayDeep: '#B8512F', kraft: '#D4A27F', manilla: '#EBDBBC', sky: '#6A9BCC', olive: '#788C5D', cactus: '#BCD1CA', heather: '#CBCADB', fig: '#C46686'};
+const SERIF = "Newsreader, Georgia, 'Times New Roman', serif", SANS = "'DM Sans', -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
+const SAFE = {l: 84, r: 996, t: 250, b: 1600};
+
+/* ---------- small helpers ---------- */
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const prog = (t, d, dur) => clamp((t - d) / dur);
+const E = {
+  out3: x => 1 - Math.pow(1 - x, 3), out5: x => 1 - Math.pow(1 - x, 5), io3: x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2,
+  expo: x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x), back: x => { const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); },
+  io2: x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2,
+};
+const rng = seed => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+const hex = h => { const v = parseInt(h.slice(1), 16); return [(v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]; };
+const mix = (a, b, t) => { const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(lerp(v, y[i], t) * 255).toString(16).padStart(2, '0')).join(''); };
+const lum = h => { const c = hex(h); return .299 * c[0] + .587 * c[1] + .114 * c[2]; };
+const rgba = (h, a) => { const c = hex(h); return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`; };
+
+function tr(s, v = {}) {
+  if (s == null) return '';
+  if (s.includes('|')) { const p = s.split('|'); s = Number(v._n) === 1 ? p[0] : p[1]; }
+  return s.replace(/\{(\w+)\}/g, (_, k) => (v[k] == null ? '' : v[k]));
+}
+const nfc = {};
+const nf = (n, d = 0) => (nfc[d] || (nfc[d] = new Intl.NumberFormat(LANG, {minimumFractionDigits: d, maximumFractionDigits: d}))).format(n);
+function big(n, d = 1) {
+  if (n >= 1e9) return nf(n / 1e9, d) + L.units.bS;
+  if (n >= 1e6) return nf(n / 1e6, n >= 1e8 ? 0 : d) + L.units.mS;
+  if (n >= 1e4) return nf(n / 1e3, n >= 1e5 ? 0 : d) + L.units.kS;
+  return nf(n);
+}
+/* big() of a value on its way up to `n`, keeping the unit and decimals of the final value so the text does not jump */
+function bigAt(n, e, d = 1) {
+  if (n >= 1e9) return nf(n * e / 1e9, d) + L.units.bS;
+  if (n >= 1e6) return nf(n * e / 1e6, n >= 1e8 ? 0 : d) + L.units.mS;
+  if (n >= 1e4) return nf(n * e / 1e3, n >= 1e5 ? 0 : d) + L.units.kS;
+  return nf(n * e);
+}
+function heroParts(n) {
+  const pl = v => (v < 2 ? 0 : 1);
+  if (n >= 1e9) return {div: 1e9, dec: 1, unit: L.units.b[pl(n / 1e9)]};
+  if (n >= 1e6) return {div: 1e6, dec: n >= 1e8 ? 0 : 1, unit: L.units.m[pl(n / 1e6)]};
+  if (n >= 1e4) return {div: 1e3, dec: n >= 1e5 ? 0 : 1, unit: L.units.k[1]};
+  return {div: 1, dec: 0, unit: ''};
+}
+const dl = s => { if (!s) return ''; const p = s.split('-').map(Number), m = L.months[p[1] - 1]; return (L.dateOrder === 'md' ? m + ' ' + p[2] : p[2] + ' ' + m) + (M.single_year ? '' : ' ' + p[0]); };
+const hr = h => (L.hour12 ? (h % 12 || 12) + (h < 12 ? 'am' : 'pm') : h + (L.hourSuffix || 'h'));
+
+/* ---------- matrices (column-major) ---------- */
+const v3 = {
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+};
+const m4 = {
+  mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; },
+  persp(fov, asp, n, f) { const t = 1 / Math.tan(fov * Math.PI / 360), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); return o; },
+  ortho(l, r, b, t, n, f) { const o = new Float32Array(16); o[0] = 2 / (r - l); o[5] = 2 / (t - b); o[10] = -2 / (f - n); o[12] = -(r + l) / (r - l); o[13] = -(t + b) / (t - b); o[14] = -(f + n) / (f - n); o[15] = 1; return o; },
+  look(e, c, u) { const z = v3.norm(v3.sub(e, c)), x = v3.norm(v3.cross(u, z)), y = v3.cross(z, x); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -v3.dot(x, e), -v3.dot(y, e), -v3.dot(z, e), 1]); },
+  /* translate * rotY * rotX * rotZ * scale */
+  trs(t, s, ry = 0, rx = 0, rz = 0) {
+    const cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx), cz = Math.cos(rz), sz = Math.sin(rz);
+    const r = [cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx, cx * sz, cx * cz, -sx, -sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx];
+    const S = typeof s === 'number' ? [s, s, s] : s;
+    return new Float32Array([r[0] * S[0], r[3] * S[0], r[6] * S[0], 0, r[1] * S[1], r[4] * S[1], r[7] * S[1], 0, r[2] * S[2], r[5] * S[2], r[8] * S[2], 0, t[0], t[1], t[2], 1]);
+  },
+  normal(m) {
+    const a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10];
+    const A = e * i - f * h, B = f * g - d * i, Cc = d * h - e * g, det = a * A + b * B + c * Cc || 1;
+    return new Float32Array([A / det, B / det, Cc / det, (c * h - b * i) / det, (a * i - c * g) / det, (b * g - a * h) / det, (b * f - c * e) / det, (c * d - a * f) / det, (a * e - b * d) / det]);
+  },
+  apply(m, p) { const x = p[0], y = p[1], z = p[2]; return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], m[3] * x + m[7] * y + m[11] * z + m[15]]; },
+};
+
+/* ---------- geometry ---------- */
+function geo() { return {p: [], n: []}; }
+function pv(g, p, n) { g.p.push(p[0], p[1], p[2]); g.n.push(n[0], n[1], n[2]); }
+function quad(g, a, b, c, d, n) { [a, b, c, a, c, d].forEach(p => pv(g, p, n)); }
+function boxGeo() {
+  const g = geo(), l = -.5, r = .5;
+  quad(g, [r, 0, l], [r, 1, l], [r, 1, r], [r, 0, r], [1, 0, 0]); quad(g, [l, 0, r], [l, 1, r], [l, 1, l], [l, 0, l], [-1, 0, 0]);
+  quad(g, [l, 1, r], [r, 1, r], [r, 1, l], [l, 1, l], [0, 1, 0]); quad(g, [l, 0, l], [r, 0, l], [r, 0, r], [l, 0, r], [0, -1, 0]);
+  quad(g, [l, 0, r], [r, 0, r], [r, 1, r], [l, 1, r], [0, 0, 1]); quad(g, [r, 0, l], [l, 0, l], [l, 1, l], [r, 1, l], [0, 0, -1]);
+  return g;
+}
+function cylGeo(seg = 40) {
+  const g = geo();
+  for (let i = 0; i < seg; i++) {
+    const a = i / seg * Math.PI * 2, b = (i + 1) / seg * Math.PI * 2, ca = Math.cos(a) * .5, sa = Math.sin(a) * .5, cb = Math.cos(b) * .5, sb = Math.sin(b) * .5;
+    const na = [Math.cos(a), 0, Math.sin(a)], nb = [Math.cos(b), 0, Math.sin(b)];
+    pv(g, [ca, 0, sa], na); pv(g, [ca, 1, sa], na); pv(g, [cb, 1, sb], nb); pv(g, [ca, 0, sa], na); pv(g, [cb, 1, sb], nb); pv(g, [cb, 0, sb], nb);
+    [[0, 1, 0], [ca, 1, sa], [cb, 1, sb]].forEach(p => pv(g, p, [0, 1, 0])); [[0, 0, 0], [cb, 0, sb], [ca, 0, sa]].forEach(p => pv(g, p, [0, -1, 0]));
+  }
+  return g;
+}
+function sphereGeo(lat = 28, lon = 44) {
+  const g = geo(), P = (i, j) => { const th = i / lat * Math.PI, ph = j / lon * Math.PI * 2; return [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)]; };
+  for (let i = 0; i < lat; i++) for (let j = 0; j < lon; j++) { const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1); [a, b, c, a, c, d].forEach(p => pv(g, p, p)); }
+  return g;
+}
+/* Convex polygon in the XY plane (counter-clockwise), extruded from -h to +h on Z. */
+function extrude(g, pts, h) {
+  const n = pts.length;
+  for (let i = 1; i < n - 1; i++) { [pts[0], pts[i], pts[i + 1]].forEach(p => pv(g, [p[0], p[1], h], [0, 0, 1])); [pts[0], pts[i + 1], pts[i]].forEach(p => pv(g, [p[0], p[1], -h], [0, 0, -1])); }
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nn = [dy / l, -dx / l, 0];
+    quad(g, [a[0], a[1], -h], [b[0], b[1], -h], [b[0], b[1], h], [a[0], a[1], h], nn);
+  }
+  return g;
+}
+/* The 12-ray spark of the cards as a solid: same seed, same proportions, radius 1. */
+function sparkGeo(seed = 11, depth = .075) {
+  const g = geo(), rnd = rng(seed), n = 12;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (rnd() - .5) * .17, len = .76 + rnd() * .24, w0 = .04, w1 = .075 + rnd() * .03, r0 = .06;
+    const ca = Math.cos(a), sa = -Math.sin(a), nx = -sa, ny = ca, P = (r, w) => [ca * r + nx * w, sa * r + ny * w];
+    const A = P(len, w1), B = P(len, -w1), Q = [ca * (len + w1 * 1.1), sa * (len + w1 * 1.1)], tip = [];
+    for (let k = 1; k < 6; k++) { const s = k / 6; tip.push([(1 - s) * (1 - s) * A[0] + 2 * s * (1 - s) * Q[0] + s * s * B[0], (1 - s) * (1 - s) * A[1] + 2 * s * (1 - s) * Q[1] + s * s * B[1]]); }
+    let poly = [P(r0, w0), A, ...tip, B, P(r0, -w0)];
+    let area = 0; poly.forEach((p, j) => { const q = poly[(j + 1) % poly.length]; area += p[0] * q[1] - q[0] * p[1]; });
+    if (area < 0) poly = poly.reverse();
+    extrude(g, poly, depth);
+  }
+  const hub = []; for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; hub.push([Math.cos(a) * .094, Math.sin(a) * .094]); }
+  extrude(g, hub, depth);
+  return g;
+}
+/* One slice of a ring lying on the ground, centered on -Z, height 1. */
+function wedgeGeo(span, r0, r1, steps = 6) {
+  const g = geo(), P = (r, a, y) => [r * Math.sin(a), y, -r * Math.cos(a)];
+  for (let i = 0; i < steps; i++) {
+    const a = -span / 2 + span * i / steps, b = -span / 2 + span * (i + 1) / steps;
+    quad(g, P(r0, a, 1), P(r1, a, 1), P(r1, b, 1), P(r0, b, 1), [0, 1, 0]);
+    const na = [Math.sin(a), 0, -Math.cos(a)], nb = [Math.sin(b), 0, -Math.cos(b)];
+    pv(g, P(r1, a, 0), na); pv(g, P(r1, b, 0), nb); pv(g, P(r1, b, 1), nb); pv(g, P(r1, a, 0), na); pv(g, P(r1, b, 1), nb); pv(g, P(r1, a, 1), na);
+    const ia = v3.mul(na, -1), ib = v3.mul(nb, -1);
+    pv(g, P(r0, b, 0), ib); pv(g, P(r0, a, 0), ia); pv(g, P(r0, a, 1), ia); pv(g, P(r0, b, 0), ib); pv(g, P(r0, a, 1), ia); pv(g, P(r0, b, 1), ib);
+  }
+  const e = span / 2;
+  quad(g, P(r0, e, 0), P(r1, e, 0), P(r1, e, 1), P(r0, e, 1), [Math.cos(e), 0, Math.sin(e)]);
+  quad(g, P(r1, -e, 0), P(r0, -e, 0), P(r0, -e, 1), P(r1, -e, 1), [-Math.cos(e), 0, Math.sin(e)]);
+  return g;
+}
+
+/* ---------- WebGL: lit meshes, one shadow-casting key light, one moving point light ---------- */
+const GLC = document.createElement('canvas'); GLC.width = W; GLC.height = H;
+const G = (() => {
+  const gl = GLC.getContext('webgl2', {antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false});
+  if (!gl) return null;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const prg = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); } return {p, u}; };
+  const VS = `#version 300 es
+  layout(location=0) in vec3 aP; layout(location=1) in vec3 aN;
+  uniform mat4 uVP, uM, uLVP; uniform mat3 uNM; out vec3 vN; out vec3 vW; out vec4 vL;
+  void main(){ vec4 w = uM * vec4(aP, 1.); vW = w.xyz; vN = uNM * aN; vL = uLVP * w; gl_Position = uVP * w; }`;
+  const SHADOW = `
+  uniform highp sampler2DShadow uShadow;
+  float shadowAt(vec4 lp, float bias){ vec3 p = lp.xyz / lp.w * .5 + .5; if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1. || p.z > 1.) return 1.;
+    float s = 0.; float tx = 1.4 / 2048.; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += texture(uShadow, vec3(p.xy + vec2(float(i), float(j)) * tx, p.z - bias)); return s / 9.; }`;
+  const FS = `#version 300 es
+  precision highp float; in vec3 vN; in vec3 vW; in vec4 vL; out vec4 o;
+  uniform vec3 uColor, uEye, uLight, uL2; uniform float uSpec, uL2I, uAmb;` + SHADOW + `
+  void main(){ vec3 n = normalize(vN), v = normalize(uEye - vW), l = normalize(uLight);
+    if (dot(n, v) < 0.) n = -n;
+    float ndl = max(dot(n, l), 0.), s = shadowAt(vL, mix(.004, .0012, ndl));
+    float hemi = .5 + .5 * n.y;
+    vec3 col = uColor * (mix(uAmb - .2, uAmb, hemi) + ndl * s * .4);
+    vec3 h = normalize(l + v); col += vec3(1., .97, .92) * pow(max(dot(n, h), 0.), 42.) * uSpec * s * .55;
+    col += uColor * pow(1. - max(dot(n, v), 0.), 3.) * .16;
+    vec3 d2 = uL2 - vW; float dist = length(d2); d2 /= dist; float att = uL2I / (1. + dist * dist * .22);
+    col += (uColor * .55 + .25) * max(dot(n, d2), 0.) * att;
+    col += vec3(1.) * pow(max(dot(n, normalize(d2 + v)), 0.), 70.) * att * uSpec * 1.3;
+    o = vec4(min(col, vec3(1.)), 1.); }`;
+  const FSG = `#version 300 es
+  precision highp float; in vec3 vN; in vec3 vW; in vec4 vL; out vec4 o;
+  uniform vec3 uColor, uCenter; uniform float uA, uK, uRad;` + SHADOW + `
+  void main(){ float s = shadowAt(vL, .0015); float fall = 1. - smoothstep(uRad * .55, uRad, length(vW - uCenter));
+    float dark = (1. - s) * uK; float a = mix(dark, 1., uA) * fall;
+    vec3 col = uColor * (1. - dark) * uA; o = vec4(col * fall, a); }`;
+  const VSD = `#version 300 es
+  layout(location=0) in vec3 aP; uniform mat4 uM, uLVP; void main(){ gl_Position = uLVP * uM * vec4(aP, 1.); }`;
+  const FSD = `#version 300 es
+  precision highp float; void main(){}`;
+  const main = prg(VS, FS), ground = prg(VS, FSG), depth = prg(VSD, FSD);
+  const SM = 2048, tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SM, SM);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+  const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const mesh = g => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const b1 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b1); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.p), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const b2 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b2); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.n), gl.STATIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null); return {vao, n: g.p.length / 3}; };
+  const plane = geo(); quad(plane, [-1, 0, 1], [1, 0, 1], [1, 0, -1], [-1, 0, -1], [0, 1, 0]);
+  const MESH = {box: mesh(boxGeo()), cyl: mesh(cylGeo()), sphere: mesh(sphereGeo()), spark: mesh(sparkGeo()), wedge: mesh(wedgeGeo(Math.PI * 2 / 24 * .84, .78, 1.6)), plane: mesh(plane)};
+  function render(s) {
+    const L0 = v3.norm(s.light || [-.45, .9, .55]), c = s.center || [0, 0, 0], R = s.radius || 4;
+    const lv = m4.look(v3.add(c, v3.mul(L0, R * 3)), c, Math.abs(L0[1]) > .95 ? [0, 0, -1] : [0, 1, 0]), lvp = m4.mul(m4.ortho(-R, R, -R, R, .1, R * 6), lv);
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, SM, SM); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4); gl.useProgram(depth.p); gl.uniformMatrix4fv(depth.u.uLVP, false, lvp);
+    for (const it of s.items) { if (it.cast === false) continue; gl.uniformMatrix4fv(depth.u.uM, false, it.m); gl.bindVertexArray(MESH[it.mesh].vao); gl.drawArrays(gl.TRIANGLES, 0, MESH[it.mesh].n); }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.useProgram(main.p); gl.uniformMatrix4fv(main.u.uVP, false, s.vp); gl.uniformMatrix4fv(main.u.uLVP, false, lvp); gl.uniform1i(main.u.uShadow, 0);
+    gl.uniform3fv(main.u.uEye, s.eye); gl.uniform3fv(main.u.uLight, L0); gl.uniform3fv(main.u.uL2, s.l2 || [0, 50, 0]); gl.uniform1f(main.u.uL2I, s.l2i || 0); gl.uniform1f(main.u.uAmb, s.amb || .7);
+    for (const it of s.items) { gl.uniformMatrix4fv(main.u.uM, false, it.m); gl.uniformMatrix3fv(main.u.uNM, false, m4.normal(it.m)); gl.uniform3fv(main.u.uColor, it.c); gl.uniform1f(main.u.uSpec, it.spec == null ? .35 : it.spec);
+      gl.bindVertexArray(MESH[it.mesh].vao); gl.drawArrays(gl.TRIANGLES, 0, MESH[it.mesh].n); }
+    if (s.ground) {
+      const g = s.ground; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      gl.useProgram(ground.p); gl.uniformMatrix4fv(ground.u.uVP, false, s.vp); gl.uniformMatrix4fv(ground.u.uLVP, false, lvp); gl.uniform1i(ground.u.uShadow, 0);
+      gl.uniformMatrix4fv(ground.u.uM, false, g.m); gl.uniformMatrix3fv(ground.u.uNM, false, m4.normal(g.m)); gl.uniform3fv(ground.u.uColor, g.c || [0, 0, 0]); gl.uniform3fv(ground.u.uCenter, g.center || c);
+      gl.uniform1f(ground.u.uA, g.a || 0); gl.uniform1f(ground.u.uK, g.k == null ? .26 : g.k); gl.uniform1f(ground.u.uRad, g.rad || R * 1.6);
+      gl.bindVertexArray(MESH.plane.vao); gl.drawArrays(gl.TRIANGLES, 0, MESH.plane.n); gl.depthMask(true); gl.disable(gl.BLEND);
+    }
+    gl.bindVertexArray(null);
+  }
+  return {gl, render};
+})();
+
+/* Camera aimed at a point that lands on screen position (cx, cy), with ppu pixels per world unit at that point. */
+function camera({at = [0, 0, 0], yaw = 0, pitch = 0, ppu = 200, cx = 540, cy = 960, fov = 24}) {
+  const dist = (H / 2) / (ppu * Math.tan(fov * Math.PI / 360)), cp = Math.cos(pitch);
+  const eye = [at[0] + dist * Math.sin(yaw) * cp, at[1] + dist * Math.sin(pitch), at[2] + dist * Math.cos(yaw) * cp];
+  const p = m4.persp(fov, W / H, Math.max(.2, dist * .08), dist * 4 + 40), sx = (cx - W / 2) / (W / 2), sy = (H / 2 - cy) / (H / 2);
+  for (let c = 0; c < 4; c++) { p[c * 4] += sx * p[c * 4 + 3]; p[c * 4 + 1] += sy * p[c * 4 + 3]; }
+  return {eye, vp: m4.mul(p, m4.look(eye, at, [0, 1, 0]))};
+}
+const project = (vp, p) => { const c = m4.apply(vp, p); return [(c[0] / c[3] * .5 + .5) * W, (1 - (c[1] / c[3] * .5 + .5)) * H, c[3]]; };
+
+/* ---------- 2D text ---------- */
+function font(o, size) { return `${o.i ? 'italic ' : ''}${o.w || 500} ${size}px ${o.f === 'serif' ? SERIF : SANS}`; }
+function measure(ctx, s, o, size) { ctx.font = font(o, size); ctx.letterSpacing = ((o.ls || 0) * size).toFixed(2) + 'px'; return ctx.measureText(s).width; }
+/* Draws one line. The size shrinks until the line fits in o.max, so nothing is ever cut. Returns {w, s}. */
+function text(ctx, s, x, y, o) {
+  s = String(s); let size = o.s; const max = o.max || (o.al === 'center' ? SAFE.r - SAFE.l : o.al === 'right' ? x - SAFE.l : SAFE.r - x);
+  let w = measure(ctx, s, o, size);
+  if (w > max) { size = Math.max(8, size * max / w); w = measure(ctx, s, o, size); }
+  if (o.dry) return {w, s: size};
+  ctx.save(); ctx.globalAlpha *= o.a == null ? 1 : o.a; ctx.fillStyle = o.c; ctx.textAlign = o.al || 'left'; ctx.textBaseline = o.bl || 'alphabetic';
+  ctx.font = font(o, size); ctx.letterSpacing = ((o.ls || 0) * size).toFixed(2) + 'px'; ctx.fillText(s, x, y + (o.dy || 0)); ctx.restore();
+  return {w, s: size};
+}
+/* Entrance: fade and rise. */
+const ap = (t, d, dur = .55) => { const e = E.out3(prog(t, d, dur)); return {a: e, dy: (1 - e) * 46}; };
+const sparkPath2D = (() => { const p = new Path2D(), rnd = rng(11), R = 96; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + (rnd() - .5) * .17, len = R * (.76 + rnd() * .24), w0 = R * .04, w1 = R * (.075 + rnd() * .03), r0 = R * .06, ca = Math.cos(a), sa = Math.sin(a), nx = -sa, ny = ca, P = (r, w) => [ca * r + nx * w, sa * r + ny * w];
+  const a0 = P(r0, w0), a1 = P(len, w1), a2 = P(len, -w1), a3 = P(r0, -w0); p.moveTo(a0[0], a0[1]); p.lineTo(a1[0], a1[1]); p.quadraticCurveTo(ca * (len + w1 * 1.1), sa * (len + w1 * 1.1), a2[0], a2[1]); p.lineTo(a3[0], a3[1]); p.closePath(); } p.moveTo(9, 0); p.arc(0, 0, 9, 0, Math.PI * 2); return p; })();
+function head(ctx, t, sc, label) {
+  const a = ap(t, .12), b = ap(t, .22);
+  ctx.save(); ctx.globalAlpha = a.a; ctx.translate(105, 282 + a.dy); ctx.scale(.22, .22); ctx.fillStyle = sc.ac === sc.bg ? sc.fg : sc.mark || sc.ac; ctx.fill(sparkPath2D); ctx.restore();
+  const yr = text(ctx, M.label, SAFE.r, 292, {s: 30, w: 500, c: sc.fg, a: a.a * .6, al: 'right', dy: a.dy, max: 260});
+  text(ctx, M.single_year ? L.brand : L.brandMulti, 140, 292, {s: 30, w: 600, c: sc.fg, a: a.a, dy: a.dy, max: SAFE.r - 140 - yr.w - 30});
+  if (label) text(ctx, label, SAFE.l, 392, {s: 46, w: 600, c: sc.fg, a: b.a, dy: b.dy, ls: -.015});
+}
+/* Big counting number with an optional unit after it and prefix before it. Laid out for the final value, so it does not jump. */
+function hero(ctx, t, value, o) {
+  const hp = o.fixed ? {div: 1, dec: 0, unit: ''} : heroParts(value), fin = o.fixed || nf(value / hp.div, hp.dec), unit = o.unit == null ? hp.unit : o.unit, pre = o.pre || '';
+  const N = {f: 'serif', w: 500, ls: -.05}, U = {f: 'serif', i: true, w: 400, ls: -.02};
+  let s = o.s || 300; const ur = o.ur || .27, gap = () => s * .07;
+  const total = () => (pre ? measure(ctx, pre, U, s * ur) + gap() : 0) + measure(ctx, fin, N, s) + (unit ? gap() + measure(ctx, unit, U, s * ur) : 0);
+  const max = SAFE.r - SAFE.l; let tw = total(); if (tw > max) { s *= max / tw; tw = total(); }
+  const a = ap(t, o.d == null ? .3 : o.d, .6), e = E.expo(prog(t, (o.d == null ? .3 : o.d) + .05, o.cd || 1.15));
+  const cur = o.fixed ? o.fixed : nf(value * e / hp.div, hp.dec), y = (o.y || 660) + a.dy;
+  let x = SAFE.l;
+  ctx.save(); ctx.globalAlpha = a.a;
+  if (pre) { const w = text(ctx, pre, x, y, {...U, s: s * ur, c: o.fg}).w; x += w + gap(); }
+  text(ctx, cur, x, y, {...N, s, c: o.c}); x += measure(ctx, fin, N, s);
+  if (unit) text(ctx, unit, x + gap(), y, {...U, s: s * ur, c: o.fg});
+  ctx.restore();
+}
+function caption(ctx, t, sc, lines, d = .9, y0 = 1500) {
+  lines.filter(Boolean).forEach((s, i) => { const a = ap(t, d + i * .12); text(ctx, s, SAFE.l, y0 + i * 62, {s: i ? 30 : 38, w: i ? 500 : 600, c: sc.fg, a: a.a * (i ? .72 : 1), dy: a.dy, ls: -.01}); });
+}
+function stats3(ctx, t, sc, arr, d = .95, y = 1470) {
+  const cw = (SAFE.r - SAFE.l - 60) / 3;
+  arr.forEach((it, i) => { const a = ap(t, d + i * .1), x = SAFE.l + i * (cw + 30);
+    text(ctx, it[0], x, y, {f: 'serif', w: 500, s: 78, c: sc.fg, a: a.a, dy: a.dy, ls: -.035, max: cw});
+    text(ctx, it[1], x, y + 52, {s: 26, w: 500, c: sc.fg, a: a.a * .78, dy: a.dy, max: cw}); });
+}
+const pop = (t, d, dur = .7) => E.back(prog(t, d, dur));
+const grow = (t, d, dur = .8) => E.out5(prog(t, d, dur));
+const LIGHT = [-.45, .9, .55], INK3 = '#2b2a27';
+
+/* ---------- scenes ---------- */
+const FAMCOL = {opus: ['#D97757', '#EBA78F', '#B8512F', '#F3C9B8', '#8E3A1E'], sonnet: ['#6A9BCC', '#A4C2E0', '#3D5A80', '#C9DBEE'], fable: ['#CBCADB', '#A9A8C4', '#E4E3EE', '#8583A6'],
+  haiku: ['#BCD1CA', '#8FB3A8', '#DCE8E4', '#5E8C7E'], mythos: ['#C46686', '#DDA0B4', '#96405E'], other: ['#D4A27F', '#EBDBBC', '#A9764E']};
+const sum = a => a.reduce((x, y) => x + y, 0);
+const buckets = (arr, n, f) => { const m = Math.min(n, arr.length), out = []; for (let i = 0; i < m; i++) out.push(f(arr.slice(Math.floor(i * arr.length / m), Math.max(Math.floor((i + 1) * arr.length / m), Math.floor(i * arr.length / m) + 1)))); return out; };
+function packCircles(items, gap) {
+  const cs = items.map(m => ({m, r: m.r, x: 0, y: 0})).sort((a, b) => b.r - a.r), placed = [];
+  cs.forEach(c => {
+    if (!placed.length) { placed.push(c); return; }
+    if (placed.length === 1) { c.x = placed[0].r + c.r + gap; placed.push(c); return; }
+    let best = null;
+    for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) {
+      const A = placed[i], B = placed[j], da = A.r + c.r + gap, db = B.r + c.r + gap, dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy);
+      if (d > da + db || d < Math.abs(da - db) || !d) continue;
+      const a = (da * da - db * db + d * d) / (2 * d), h = Math.sqrt(Math.max(0, da * da - a * a));
+      for (const sg of [1, -1]) { const x = A.x + a * dx / d - sg * h * dy / d, y = A.y + a * dy / d + sg * h * dx / d;
+        if (placed.some(p => Math.hypot(p.x - x, p.y - y) < p.r + c.r + gap - 1e-6)) continue; const s = Math.hypot(x, y * 1.25); if (!best || s < best.s) best = {x, y, s}; }
+    }
+    if (best) { c.x = best.x; c.y = best.y; } else c.x = placed.reduce((a, p) => Math.max(a, p.x + p.r), 0) + c.r + gap;
+    placed.push(c);
+  });
+  const x0 = Math.min(...cs.map(c => c.x - c.r)), x1 = Math.max(...cs.map(c => c.x + c.r)), y0 = Math.min(...cs.map(c => c.y - c.r)), y1 = Math.max(...cs.map(c => c.y + c.r));
+  cs.forEach(c => { c.x -= (x0 + x1) / 2; c.y -= (y0 + y1) / 2; });
+  return {cs, w: x1 - x0, h: y1 - y0};
+}
+function sparkItems(t, o) {
+  const spin = o.spin, tilt = o.tilt || 0, yaw = o.yaw || 0, s = o.s == null ? 1 : o.s;
+  return [{mesh: 'spark', m: m4.trs(o.at || [0, 0, 0], [s, s, s * (o.thick || 1)], yaw, tilt, spin), c: hex(o.c || C.clay), spec: o.spec == null ? .9 : o.spec}];
+}
+
+const SC = {};
+SC.intro = {bg: C.ivory, fg: C.ink, ac: C.clay, w: .95, has: () => true,
+  gl(t) { const e = pop(t, .05, .9), cam = camera({at: [0, 0, 0], yaw: lerp(-.34, .1, E.io2(prog(t, 0, 3.2))), pitch: lerp(.2, .04, E.out3(prog(t, 0, 2.4))), ppu: 330, cx: 600, cy: 640});
+    const a = t * 1.3 + 1;
+    return {...cam, items: sparkItems(t, {s: e, spin: t * .22 - .6 + (1 - E.out3(prog(t, 0, 1.4))) * 1.8, thick: 1.5}), light: [-.22, .42, .88], center: [0, 0, 0], radius: 1.7, amb: .62,
+      l2: [Math.cos(a) * 2.2, Math.sin(a) * 1.6, 1.6], l2i: .55,
+      ground: {m: m4.trs([0, 0, -.3], [6, 1, 6], 0, Math.PI / 2, 0), k: .13, rad: 5, center: [0, 0, -.3]}}; },
+  draw(ctx, t, sc) {
+    const a = ap(t, .35), b = ap(t, .5), c = ap(t, .62), d = ap(t, .85);
+    text(ctx, tr(L.intro.eyebrow, {label: M.label}).toUpperCase(), SAFE.l, 1108, {s: 30, w: 700, c: C.clayDeep, a: a.a, dy: a.dy, ls: .16});
+    const t1 = M.single_year ? L.intro.title1 : L.intro.title1Multi, t2 = M.single_year ? L.intro.title2 : L.intro.title2Multi, T = {f: 'serif', w: 500, c: sc.fg, ls: -.04};
+    const s = Math.min(text(ctx, t1, SAFE.l, 0, {...T, s: 176, dry: true}).s, text(ctx, t2, SAFE.l, 0, {...T, s: 176, dry: true}).s);
+    text(ctx, t1, SAFE.l, 1270, {...T, s, a: b.a, dy: b.dy}); text(ctx, t2, SAFE.l, 1270 + s * .93, {...T, s, a: c.a, dy: c.dy});
+    text(ctx, tr(L.intro.sub, {a: dl(K.first), b: dl(K.last), n: nf(K.span_days), m: nf(K.active_days)}), SAFE.l, 1270 + s * .93 + 92, {s: 36, w: 500, c: sc.fg, a: d.a * .75, dy: d.dy});
+    if (OPTS.name) text(ctx, OPTS.name, SAFE.l, 1270 + s * .93 + 150, {s: 28, w: 600, c: sc.fg, a: d.a * .6, dy: d.dy});
+  }};
+
+SC.tokens = {bg: C.ink, fg: C.ivory, ac: C.clay, w: 1.05,
+  has: () => K.tokens_total > 0 && DATA.days.filter(d => d.tokens > 0).length >= 2,
+  build() { const i0 = DATA.days.findIndex(d => d.tokens > 0), vals = buckets(DATA.days.slice(Math.max(0, i0)), 64, a => Math.max(...a.map(d => d.tokens))); return {vals, mx: Math.max(...vals) || 1}; },
+  gl(t, S) { const n = S.vals.length, span = 4.3, bw = span / n, cam = camera({at: [0, .75, 0], yaw: lerp(-.5, -.16, E.io2(prog(t, 0, 3.4))), pitch: .3, ppu: 178, cy: 1150});
+    const items = S.vals.map((v, i) => { const g = grow(t, .3 + i / n * .8, .9), h = Math.max(.03, v / S.mx * 1.9) * g + .004; return {mesh: 'box', m: m4.trs([-span / 2 + bw * (i + .5), 0, 0], [bw * .74, h, .62]), c: hex(v === S.mx ? C.ivory : C.clay), spec: .45}; });
+    return {...cam, items, light: [-.55, .8, .5], center: [0, .6, 0], radius: 3.2, amb: .72, l2: [lerp(-3, 3, prog(t, .2, 2.6)), 1.6, 1.8], l2i: .5,
+      ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), c: hex('#22221f'), a: 1, k: .55, rad: 4.2}}; },
+  draw(ctx, t, sc) { head(ctx, t, sc, L.tokens.label); hero(ctx, t, K.tokens_total, {c: sc.ac, fg: sc.fg, s: 320, y: 690});
+    stats3(ctx, t, sc, [[nf(K.cache_hit_pct, 1) + '%', L.tokens.cache], [big(K.tokens_output, 0), L.tokens.out], [nf(K.models_used), tr(L.tokens.models, {_n: K.models_used})]]); }};
+
+SC.prompts = {bg: C.clay, fg: C.ink, ac: C.ivory, mark: C.ink, w: 1,
+  has: () => K.prompts > 0,
+  build() { const ms = DATA.months.slice(-12); return {ms, mx: Math.max(...ms.map(m => m.prompts)) || 1}; },
+  gl(t, S) { const n = S.ms.length, span = Math.min(4.3, n * .62), bw = span / n, cam = camera({at: [0, .8, 0], yaw: lerp(.42, .14, E.io2(prog(t, 0, 3.2))), pitch: .27, ppu: 178, cy: 1130});
+    S.span = span; S.bw = bw;
+    const items = S.ms.map((m, i) => { const g = grow(t, .35 + i * .06, .85), h = Math.max(.04, m.prompts / S.mx * 2.05) * g + .004; return {mesh: 'box', m: m4.trs([-span / 2 + bw * (i + .5), 0, 0], [bw * .7, h, .66]), c: hex(m.prompts === S.mx ? C.ivory : INK3), spec: .5}; });
+    return {...cam, items, light: [.5, .85, .5], center: [0, .7, 0], radius: 3.2, amb: .74, l2: [lerp(3, -3, prog(t, .2, 2.6)), 1.8, 1.8], l2i: .45, ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), k: .3, rad: 4.6}}; },
+  draw(ctx, t, sc, S, vp) { head(ctx, t, sc, L.prompts.label); hero(ctx, t, K.prompts, {c: sc.ac, fg: sc.fg, s: 320, y: 690});
+    if (vp) S.ms.forEach((m, i) => { const p = project(vp, [-S.span / 2 + S.bw * (i + .5), 0, .5]), a = ap(t, .5 + i * .05); text(ctx, L.months[+m.month.slice(5) - 1], p[0], p[1] + 44, {s: S.ms.length > 9 ? 22 : 26, w: 600, c: sc.fg, a: a.a * .75, al: 'center', max: Math.max(30, S.bw * 178 - 8)}); });
+    caption(ctx, t, sc, [tr(L.prompts.convs, {n: nf(K.conversations), _n: K.conversations})], .95, 1540); }};
+
+SC.days = {bg: C.manilla, fg: C.ink, ac: C.clay, w: 1.1,
+  has: () => DATA.days.length > 0 && K.active_days > 0,
+  /* Calendar as a relief: one block per month, one tile per day, height and color by activity. */
+  build() { const act = DATA.days.filter(d => d.active).map(d => d.activity).sort((a, b) => a - b), q = p => act[Math.min(act.length - 1, Math.floor(act.length * p))] || 0, th = [q(.25), q(.5), q(.8)];
+    const by = new Map(DATA.days.map(d => [d.date, d])), months = []; let [y, m] = K.first.split('-').map(Number); const [y1, m1] = K.last.split('-').map(Number);
+    while (y < y1 || (y === y1 && m <= m1)) { months.push([y, m]); if (++m > 12) { m = 1; y++; } }
+    const show = months.slice(-12), n = show.length, cols = n <= 3 ? n : n <= 4 ? 2 : n <= 6 ? 3 : 4, rows = Math.ceil(n / cols), PX = 8.3, PZ = 7.6, tw = cols * PX - 1.3, td = rows * PZ - 1.6;
+    const u = Math.min(.2, 4.4 / tw), cells = [], labels = [], p2 = v => String(v).padStart(2, '0');
+    show.forEach(([yy, mm], bi) => { const bc = bi % cols, br = Math.floor(bi / cols), off = (new Date(Date.UTC(yy, mm - 1, 1)).getUTCDay() + 6) % 7, len = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+      labels.push({s: L.months[mm - 1], p: [(bc * PX - tw / 2) * u, 0, (br * PZ - td / 2 - .75) * u]});
+      for (let d = 1; d <= len; d++) { const r = by.get(yy + '-' + p2(mm) + '-' + p2(d)), i = d - 1 + off, gx = bc * PX + i % 7, gz = br * PZ + Math.floor(i / 7);
+        cells.push({x: (gx - tw / 2 + .5) * u, z: (gz - td / 2 + .5) * u, o: gx + gz, lv: !r ? -1 : !r.active ? 0 : r.activity > th[2] ? 4 : r.activity > th[1] ? 3 : r.activity > th[0] ? 2 : 1}); } });
+    return {cells, labels, u, w: tw * u, d: td * u}; },
+  gl(t, S) { const LV = ['#DDCEB0', '#EFB39C', '#E08A6C', '#C9603D', '#8E3A1E'], HT = [.1, .45, .8, 1.2, 1.7], u = S.u;
+    const cam = camera({at: [0, 0, 0], yaw: lerp(-.34, .1, E.io2(prog(t, 0, 3.6))), pitch: .96, ppu: Math.min(250, 880 / S.w), cy: 1110});
+    const items = S.cells.map(c => { const g = grow(t, .25 + c.o * .022, .7), lv = Math.max(0, c.lv); return {mesh: 'box', m: m4.trs([c.x, 0, c.z], [u * .84, (c.lv > 0 ? HT[lv] * g : HT[0]) * u + .001, u * .84]), c: hex(c.lv < 0 ? '#E4D6B8' : LV[lv]), spec: .3, cast: c.lv > 0}; });
+    return {...cam, items, light: [-.55, .78, .3], center: [0, 0, 0], radius: Math.max(S.w, S.d) * .75 + .4, amb: .74, l2: [lerp(-S.w, S.w, prog(t, .2, 2.8)), .9, .3], l2i: .4,
+      ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), k: .28, rad: 6}}; },
+  draw(ctx, t, sc, S, vp) { head(ctx, t, sc, L.days.label); hero(ctx, t, K.active_days, {c: sc.fg, fg: sc.fg, s: 300, y: 670, unit: tr(L.days.of, {n: nf(K.span_days)}), ur: .25});
+    if (vp) S.labels.forEach((l, i) => { const p = project(vp, l.p), a = ap(t, .45 + i * .04); text(ctx, l.s, p[0], p[1], {s: 24, w: 700, c: sc.fg, a: a.a * .7, max: 120}); });
+    caption(ctx, t, sc, [tr(L.days.streak, {n: nf(K.streak_best), _n: K.streak_best}), K.streak_current > 1 ? tr(L.days.current, {n: nf(K.streak_current)}) : ''], .95, 1510); }};
+
+SC.hours = {bg: C.sky, fg: C.ink, ac: C.ivory, mark: C.ink, w: 1,
+  has: () => K.hours_active >= 1 || sum(DATA.hours || []) > 0,
+  build() { const hs = DATA.hours && DATA.hours.length === 24 ? DATA.hours : new Array(24).fill(0); return {hs, mx: Math.max(...hs) || 1, any: sum(hs) > 0}; },
+  gl(t, S) { if (!S.any) return null; const cam = camera({at: [0, .25, 0], yaw: lerp(-.3, .12, E.io2(prog(t, 0, 3.2))), pitch: .92, ppu: 172, cy: 1085});
+    const items = S.hs.map((v, h) => { const g = grow(t, .3 + h * .028, .8), ht = (.1 + v / S.mx * 1.25) * g + .004; return {mesh: 'wedge', m: m4.trs([0, 0, 0], [1, ht, 1], -h / 24 * Math.PI * 2 - Math.PI / 24), c: hex(h === K.peak_hour ? C.ivory : INK3), spec: .5}; });
+    return {...cam, items, light: [-.4, .9, .45], center: [0, .4, 0], radius: 3, amb: .74, l2: [Math.cos(t * 1.4) * 2.4, 2.2, Math.sin(t * 1.4) * 2.4], l2i: .5, ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), k: .3, rad: 4.4}}; },
+  draw(ctx, t, sc, S, vp) {
+    const act = K.hours_active >= 1; head(ctx, t, sc, act ? L.hours.label : L.hours.peakLabel);
+    if (act) hero(ctx, t, K.hours_active, {c: sc.ac, fg: sc.fg, s: 300, y: 670, unit: tr(L.hours.unit, {_n: K.hours_active}), ur: .25});
+    else hero(ctx, t, 0, {c: sc.ac, fg: sc.fg, s: 300, y: 670, fixed: hr(K.peak_hour)});
+    if (vp && S.any) { [0, 6, 12, 18].forEach((h, i) => { const a = h / 24 * Math.PI * 2, p = project(vp, [Math.sin(a) * 2.14, 0, -Math.cos(a) * 2.14]), e = ap(t, .6 + i * .06); text(ctx, hr(h), p[0], p[1] + 10, {s: 28, w: 600, c: sc.fg, a: e.a * .75, al: 'center', max: 110}); }); }
+    caption(ctx, t, sc, act ? [tr(L.hours.equiv, {n: nf(K.hours_days_equiv, 1)}), S.any ? tr(L.hours.peak, {h: hr(K.peak_hour)}) : ''] : [], .95, 1510); }};
+
+SC.models = {bg: C.ink, fg: C.ivory, ac: C.clay, w: 1,
+  has: () => (DATA.models || []).length > 0,
+  build() { const ms = DATA.models.slice(0, 7), tot = sum(ms.map(m => m.tokens)) || 1, seen = {};
+    ms.forEach(m => { const pal = FAMCOL[m.family] || FAMCOL.other, i = seen[m.family] || 0; m.col = pal[i % pal.length]; seen[m.family] = i + 1; });
+    const pk = packCircles(ms.map(m => ({...m, r: Math.max(.16, Math.sqrt(m.tokens / tot))})), .05), k = Math.min(4.3 / pk.w, 3.0 / pk.h, 1.9);
+    pk.cs.forEach(c => { c.x *= k; c.y *= k; c.r *= k; }); return {cs: pk.cs, h: pk.h * k}; },
+  gl(t, S) { const yaw = Math.sin(t * .9) * .2 - .05, cam = camera({at: [0, 0, 0], yaw, pitch: .1, ppu: 186, cy: 1110});
+    const fl = -S.h / 2 - .22, items = S.cs.map((c, i) => { const e = pop(t, .3 + i * .1, .75), bob = Math.sin(t * 1.5 + i * 1.7) * .035; return {mesh: 'sphere', m: m4.trs([c.x, c.y + bob, 0], c.r * e + .0005), c: hex(c.m.col), spec: .7}; });
+    S.fl = fl;
+    return {...cam, items, light: [-.35, .9, .5], center: [0, 0, 0], radius: 3.4, amb: .7, l2: [Math.cos(t * 1.2 + 1) * 3, 1.5, 2.6], l2i: .7, ground: {m: m4.trs([0, fl, 0], [9, 1, 9]), c: hex('#22221f'), a: 1, k: .6, rad: 4.4, center: [0, fl, 0]}}; },
+  draw(ctx, t, sc, S, vp) { head(ctx, t, sc, L.models.label);
+    const fam = K.top_family && K.top_family !== 'other' ? K.top_family[0].toUpperCase() + K.top_family.slice(1) : DATA.models[0].name;
+    hero(ctx, t, 0, {c: sc.ac, fg: sc.fg, s: 250, y: 650, fixed: fam, unit: tr(L.models.pct, {p: nf(K.top_family_pct)}), ur: .27});
+    if (vp) S.cs.forEach((c, i) => { const p = project(vp, [c.x, c.y, 0]), r = c.r * 186, e = ap(t, .65 + i * .1); if (r < 84) return; const tc = lum(c.m.col) > .42 ? C.ink : C.ivory, fs = Math.min(48, r / 3.3);
+      text(ctx, c.m.name, p[0], p[1] - 2, {s: fs, w: 600, c: tc, a: e.a, al: 'center', max: r * 1.6}); text(ctx, big(c.m.tokens), p[0], p[1] + fs * .95, {s: fs * .74, w: 500, c: tc, a: e.a * .85, al: 'center', max: r * 1.5}); });
+    caption(ctx, t, sc, [tr(L.models.count, {n: nf(K.models_used), _n: K.models_used})], .95, 1540); }};
+
+SC.tools = {bg: C.cactus, fg: C.ink, ac: C.clayDeep, w: 1,
+  has: () => K.tool_calls >= 50 && (DATA.tools || []).length > 0,
+  build() { const COL = {terminal: INK3, read: C.clay, edit: C.ivory, browser: '#3D5A80', session: '#5E7245', web: C.fig};
+    const main = DATA.tools.filter(x => COL[x.key] && x.count > 0), rest = sum(DATA.tools.filter(x => !COL[x.key]).map(x => x.count));
+    const gs = main.map(x => ({name: L.tools[x.key], n: x.count, col: COL[x.key]})).concat(rest ? [{name: L.tools.rest, n: rest, col: '#A9764E'}] : []), tot = sum(gs.map(g => g.n)) || 1, N = 100;
+    const raw = gs.map(g => g.n / tot * N), al = raw.map(Math.floor); raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).slice(0, N - sum(al)).forEach(([, i]) => al[i]++);
+    const dots = []; gs.forEach((g, gi) => { for (let i = 0; i < al[gi]; i++) dots.push(g.col); }); return {gs, dots, tot}; },
+  gl(t, S) { const P = .43, cam = camera({at: [0, 0, 0], yaw: lerp(-.2, -.03, E.io2(prog(t, 0, 3.2))), pitch: .86, ppu: 180, cy: 1050});
+    const items = S.dots.map((col, i) => { const r = Math.floor(i / 10), c = i % 10, e = pop(t, .3 + (r + c) * .035, .55); return {mesh: 'cyl', m: m4.trs([(c - 4.5) * P, 0, (r - 4.5) * P], [.36 * e + .0005, .13 * e + .0005, .36 * e + .0005]), c: hex(col), spec: .55}; });
+    return {...cam, items, light: [-.5, .85, .4], center: [0, 0, 0], radius: 3.4, amb: .74, l2: [lerp(-3, 3, prog(t, .2, 2.6)), 1.6, 1], l2i: .45, ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), k: .28, rad: 5}}; },
+  draw(ctx, t, sc, S) { head(ctx, t, sc, L.tools.label); hero(ctx, t, K.tool_calls, {c: sc.fg, fg: sc.fg, s: 290, y: 660});
+    const gs = S.gs.slice(0, 6), cw = (SAFE.r - SAFE.l - 40) / 2;
+    gs.forEach((g, i) => { const col = i % 2, row = Math.floor(i / 2), x = SAFE.l + col * (cw + 40), y = 1440 + row * 58, a = ap(t, .9 + i * .06);
+      ctx.save(); ctx.globalAlpha = a.a; ctx.fillStyle = g.col; ctx.beginPath(); ctx.arc(x + 13, y - 10 + a.dy, 13, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      const pc = text(ctx, nf(g.n / S.tot * 100) + '%', x + cw, y, {s: 30, w: 500, c: sc.fg, a: a.a * .75, al: 'right', dy: a.dy, max: 90});
+      text(ctx, g.name, x + 40, y, {s: 30, w: 600, c: sc.fg, a: a.a, dy: a.dy, max: cw - 40 - pc.w - 16}); }); }};
+
+SC.prs = {bg: C.fig, fg: C.ivory, ac: C.ink, mark: C.ivory, w: 1,
+  has: () => K.prs_total >= 2,
+  build() { const i0 = DATA.days.findIndex(d => d.prs_opened > 0), per = buckets(DATA.days.slice(Math.max(0, i0)), 30, a => sum(a.map(d => d.prs_opened))); let acc = 0; const cum = per.map(v => (acc += v)); return {cum, tot: acc || 1}; },
+  gl(t, S) { const n = S.cum.length, span = 4.3, bw = span / n, cam = camera({at: [0, .9, 0], yaw: lerp(-.52, -.2, E.io2(prog(t, 0, 3.2))), pitch: .26, ppu: 176, cy: 1160});
+    const items = S.cum.map((v, i) => { const g = grow(t, .3 + i / n * .9, .8), h = Math.max(.03, v / S.tot * 2.2) * g + .004; return {mesh: 'box', m: m4.trs([-span / 2 + bw * (i + .5), 0, 0], [bw * .8, h, .7]), c: hex(i === n - 1 ? INK3 : C.ivory), spec: .5}; });
+    return {...cam, items, light: [-.55, .8, .5], center: [0, .8, 0], radius: 3.3, amb: .74, l2: [lerp(-3, 3, prog(t, .2, 2.6)), 2, 1.8], l2i: .4, ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), k: .28, rad: 4.6}}; },
+  draw(ctx, t, sc) { head(ctx, t, sc, L.prs.label); hero(ctx, t, K.prs_total, {c: sc.fg, fg: sc.fg, s: 320, y: 690});
+    caption(ctx, t, sc, [tr(L.prs.merged, {n: nf(K.prs_merged), _n: K.prs_merged}), K.prs_additions > 0 ? tr(L.prs.lines, {n: big(K.prs_additions, 2)}) : ''], .95, 1510); }};
+
+SC.words = {bg: C.heather, fg: C.ink, ac: C.clayDeep, w: 1.15,
+  has: () => K.words_user > 0 && K.words_claude > 0,
+  build() { return {ws: (DATA.words || []).slice(0, 9)}; },
+  draw(ctx, t, sc, S) { head(ctx, t, sc, L.words.label);
+    const rowsY = [560, 790], vals = [[K.words_user, L.words.mine, sc.fg], [K.words_claude, L.words.claude, sc.ac]], wide = Math.max(K.words_user, K.words_claude) || 1;
+    vals.forEach((v, i) => { const a = ap(t, .3 + i * .18), e = E.expo(prog(t, .35 + i * .18, 1.1)), y = rowsY[i], N = {f: 'serif', w: 500, s: 132, ls: -.04}, fin = big(v[0], i ? 1 : 0), w = measure(ctx, fin, N, 132);
+      text(ctx, bigAt(v[0], e, i ? 1 : 0), SAFE.l, y, {...N, c: sc.fg, a: a.a, dy: a.dy, max: 560});
+      text(ctx, v[1], SAFE.l + Math.min(w, 560) + 22, y, {s: 34, w: 600, c: sc.fg, a: a.a, dy: a.dy});
+      const bw = Math.max(26, (SAFE.r - SAFE.l) * v[0] / wide) * E.out5(prog(t, .5 + i * .18, .9));
+      ctx.save(); ctx.globalAlpha = a.a; ctx.fillStyle = v[2]; ctx.beginPath(); ctx.roundRect(SAFE.l, y + 28, Math.max(26, bw), 26, 13); ctx.fill(); ctx.restore(); });
+    if (S.ws.length < 5) return;
+    const a = ap(t, .8); text(ctx, L.words.top, SAFE.l, 980, {s: 38, w: 600, c: sc.fg, a: a.a, dy: a.dy, ls: -.01});
+    /* flow layout, scaled down as a whole until it fits the area */
+    const mx = S.ws[0].count, mn = S.ws[S.ws.length - 1].count, F = {f: 'serif', i: true, w: 500, ls: -.03}, top = 1030, bottom = 1590;
+    let k = 1, lay;
+    for (let it = 0; it < 30; it++) { let x = SAFE.l, y = top, lh = 0; lay = [];
+      for (const w of S.ws) { const s = (74 + (mx > mn ? (w.count - mn) / (mx - mn) : .5) * 92) * k, ww = measure(ctx, w.word, F, s) + s * .5; if (x + ww - s * .3 > SAFE.r && x > SAFE.l) { x = SAFE.l; y += lh; lh = 0; } lay.push({w, s, x, y}); x += ww; lh = Math.max(lh, s * 1.06); }
+      lay.forEach(o => { o.line = o.y; }); const lines = [...new Set(lay.map(o => o.y))];
+      lines.forEach(ly => { const row = lay.filter(o => o.y === ly), h = Math.max(...row.map(o => o.s)); row.forEach(o => { o.base = ly + h * .86; }); });
+      if (y + lh <= bottom && lay.every(o => o.x + measure(ctx, o.w.word, F, o.s) <= SAFE.r)) break; k *= .94; }
+    lay.forEach((o, i) => { const e = ap(t, .95 + i * .09, .5), sc2 = lerp(.86, 1, E.out3(prog(t, .95 + i * .09, .5)));
+      ctx.save(); ctx.translate(o.x, o.base + e.dy * .5); ctx.scale(sc2, sc2); text(ctx, o.w.word, 0, 0, {...F, s: o.s, c: i % 3 === 0 ? sc.ac : sc.fg, a: e.a, max: 2000}); ctx.restore(); }); }};
+
+SC.value = {bg: C.kraft, fg: C.ink, ac: C.ivory, mark: C.ink, w: 1,
+  has: () => K.cost_usd >= 1,
+  gl(t) { const N = 20, cam = camera({at: [0, 1.2, 0], yaw: lerp(.5, .15, E.io2(prog(t, 0, 3.2))), pitch: .3, ppu: 182, cy: 1110}), items = [];
+    for (let i = 0; i < N; i++) { const e = E.out3(prog(t, .3 + i * .05, .4)); if (e <= 0) continue; const wob = Math.sin(i * 2.4) * .05;
+      items.push({mesh: 'cyl', m: m4.trs([wob, i * .125 + (1 - e) * 1.8, Math.cos(i * 1.7) * .04], [2.05, .108, 2.05], i * .7), c: hex(i % 4 === 3 ? C.clayDeep : i % 2 ? C.manilla : C.ivory), spec: .9}); }
+    return {...cam, items, light: [.45, .85, .5], center: [0, 1.2, 0], radius: 3.2, amb: .74, l2: [Math.cos(t * 1.5) * 2.6, 1.2 + t * .5, Math.sin(t * 1.5) * 2.6 + 1], l2i: .7, ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), k: .3, rad: 4.4}}; },
+  draw(ctx, t, sc) { head(ctx, t, sc, L.value.label); hero(ctx, t, K.cost_usd, {c: sc.fg, fg: sc.fg, s: 290, y: 660, pre: 'US$', ur: .25});
+    const a = ap(t, 1); wrap(ctx, L.value.note, SAFE.l, 1520, {s: 28, w: 500, c: sc.fg, a: a.a * .72, dy: a.dy}, SAFE.r - SAFE.l, 40, 2); }};
+
+function wrap(ctx, s, x, y, o, maxW, lh, maxLines) {
+  let size = o.s, lines;
+  for (let it = 0; it < 12; it++) { lines = []; let cur = ''; for (const w of String(s).split(/\s+/)) { const tryS = cur ? cur + ' ' + w : w; if (measure(ctx, tryS, o, size) > maxW && cur) { lines.push(cur); cur = w; } else cur = tryS; } if (cur) lines.push(cur); if (lines.length <= maxLines) break; size *= .93; }
+  lines.forEach((ln, i) => text(ctx, ln, x, y + i * lh * size / o.s, {...o, s: size, max: maxW}));
+}
+
+SC.records = {bg: C.clay, fg: C.ink, ac: C.ivory, mark: C.ink, w: 1.2,
+  rows() { const R = []; if (K.record_tokens > 0) R.push([big(K.record_tokens, 2), L.records.tokens, dl(K.record_tokens_day)]); if (K.record_prompts > 0) R.push([nf(K.record_prompts), L.records.prompts, dl(K.record_prompts_day)]);
+    if (K.streak_best >= 2) R.push([tr(L.records.nDays, {n: nf(K.streak_best), _n: K.streak_best}), L.records.streak, '']); if (K.max_concurrent >= 2) R.push([nf(K.max_concurrent), L.records.parallel, '']); return R; },
+  has() { return this.rows().length >= 3; },
+  build() { return {R: this.rows()}; },
+  draw(ctx, t, sc, S) { head(ctx, t, sc, L.records.label); const n = S.R.length, top = 470, rh = Math.min(270, (1560 - top) / n);
+    S.R.forEach((r, i) => { const a = ap(t, .35 + i * .16), y = top + i * rh;
+      ctx.save(); ctx.globalAlpha = a.a * .28; ctx.fillStyle = sc.fg; ctx.fillRect(SAFE.l, y + a.dy, (SAFE.r - SAFE.l) * E.out5(prog(t, .3 + i * .16, .8)), 2); ctx.restore();
+      text(ctx, r[0], SAFE.l, y + rh * .62, {f: 'serif', w: 500, s: Math.min(150, rh * .56), c: sc.ac, a: a.a, dy: a.dy, ls: -.045, max: 470});
+      text(ctx, r[1], SAFE.l + 500, y + rh * .44, {s: 36, w: 600, c: sc.fg, a: a.a, dy: a.dy, ls: -.01, max: SAFE.r - SAFE.l - 500});
+      if (r[2]) text(ctx, r[2], SAFE.l + 500, y + rh * .44 + 46, {s: 28, w: 500, c: sc.fg, a: a.a * .72, dy: a.dy, max: SAFE.r - SAFE.l - 500}); }); }};
+
+SC.projects = {bg: C.olive, fg: C.ivory, ac: C.manilla, mark: C.ivory, w: 1.15,
+  has: () => (DATA.projects || []).filter(p => p.tokens > 0).length >= 2,
+  build() { const ps = DATA.projects.filter(p => p.tokens > 0).slice(0, 5); return {ps, mx: ps[0].tokens}; },
+  gl(t, S) { const n = S.ps.length, P = .86, cam = camera({at: [0, .8, 0], yaw: lerp(-.44, -.14, E.io2(prog(t, 0, 3.4))), pitch: .3, ppu: 182, cy: 880});
+    const items = S.ps.map((p, i) => { const g = grow(t, .3 + i * .1, .85), h = Math.max(.08, p.tokens / S.mx * 2.3) * g + .004; return {mesh: 'box', m: m4.trs([(i - (n - 1) / 2) * P, 0, 0], [.62, h, .62]), c: hex(i ? C.ivory : C.manilla), spec: .5}; });
+    S.P = P; return {...cam, items, light: [-.5, .85, .5], center: [0, .8, 0], radius: 3.4, amb: .74, l2: [lerp(-3, 3, prog(t, .2, 2.8)), 2, 1.8], l2i: .4, ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), k: .3, rad: 4.8}}; },
+  draw(ctx, t, sc, S, vp) { head(ctx, t, sc, L.projects.label); const n = S.ps.length;
+    if (vp) S.ps.forEach((p, i) => { const q = project(vp, [(i - (n - 1) / 2) * S.P, 0, .45]), a = ap(t, .5 + i * .08); text(ctx, String(i + 1), q[0], q[1] + 52, {f: 'serif', w: 500, s: 46, c: sc.fg, a: a.a * .8, al: 'center', max: 80}); });
+    S.ps.forEach((p, i) => { const a = ap(t, .8 + i * .1), y = 1290 + i * 66; text(ctx, String(i + 1), SAFE.l, y, {f: 'serif', w: 500, s: 44, c: sc.fg, a: a.a * .6, dy: a.dy});
+      const v = text(ctx, big(p.tokens), SAFE.r, y, {s: 34, w: 600, c: sc.fg, a: a.a * .85, al: 'right', dy: a.dy, max: 200});
+      text(ctx, p.name, SAFE.l + 60, y, {s: 42, w: 600, c: i ? sc.fg : sc.ac, a: a.a, dy: a.dy, ls: -.015, max: SAFE.r - SAFE.l - 60 - v.w - 24}); }); }};
+
+SC.summary = {bg: C.ink, fg: C.ivory, ac: C.clay, w: 1.3, has: () => true,
+  build() { const g = []; if (K.tokens_total) g.push([L.summary.tokens, big(K.tokens_total)]); if (K.hours_active >= 1) g.push([L.summary.hours, nf(K.hours_active)]); g.push([L.summary.prompts, nf(K.prompts)]);
+    if (K.prs_merged) g.push([L.summary.prs, nf(K.prs_merged)]); g.push([L.summary.days, nf(K.active_days)]); g.push([L.summary.streak, tr(L.summary.nDays, {n: nf(K.streak_best), _n: K.streak_best})]);
+    if (g.length < 6) g.push([L.summary.convs, nf(K.conversations)]); if (g.length < 6 && K.words_user) g.push([L.summary.words, big(K.words_user, 0)]); return {g: g.slice(0, g.length >= 6 ? 6 : 4)}; },
+  gl(t) { const cam = camera({at: [0, 0, 0], yaw: Math.sin(t * .8) * .25, pitch: .1, ppu: 92, cx: 176, cy: 420}), e = pop(t, .1, .8), a = t * 1.6;
+    return {...cam, items: sparkItems(t, {s: e, spin: t * .5, thick: 1.6}), light: LIGHT, center: [0, 0, 0], radius: 1.6, amb: .66, l2: [Math.cos(a) * 2, Math.sin(a) * 2, 1.6], l2i: .6}; },
+  draw(ctx, t, sc, S) { const a = ap(t, .2), b = ap(t, .32), T = {f: 'serif', w: 500, c: sc.fg, ls: -.04};
+    const s = Math.min(text(ctx, tr(L.summary.title1, {label: M.label}), 300, 0, {...T, s: 112, dry: true}).s, text(ctx, L.summary.title2, 300, 0, {...T, s: 112, dry: true}).s);
+    text(ctx, tr(L.summary.title1, {label: M.label}), 300, 400, {...T, s, a: a.a, dy: a.dy}); text(ctx, L.summary.title2, 300, 400 + s * .96, {...T, s, a: b.a, dy: b.dy});
+    const cw = (SAFE.r - SAFE.l - 54) / 2, rows = S.g.length / 2, top = 760, rh = Math.min(280, (1590 - top) / rows);
+    ctx.save(); ctx.globalAlpha = .16 * E.out3(prog(t, .35, .6)); ctx.fillStyle = sc.fg; ctx.fillRect(SAFE.l, 660, (SAFE.r - SAFE.l) * E.out5(prog(t, .35, .9)), 2); ctx.restore();
+    S.g.forEach((g, i) => { const col = i % 2, row = Math.floor(i / 2), x = SAFE.l + col * (cw + 54), y = top + row * rh, e = ap(t, .5 + i * .11);
+      text(ctx, g[0].toUpperCase(), x, y, {s: 27, w: 700, c: sc.fg, a: e.a * .6, dy: e.dy, ls: .12, max: cw});
+      text(ctx, g[1], x, y + 118, {f: 'serif', w: 500, s: 124, c: i ? sc.fg : sc.ac, a: e.a, dy: e.dy, ls: -.045, max: cw}); }); }};
+
+SC.outro = {bg: C.ink, fg: C.ivory, ac: C.clay, fixed: 4.2, has: () => OPTS.outro !== false,
+  build() { const r = rng(7), dust = []; for (let i = 0; i < 46; i++) dust.push({x: r() * W, y: r() * H, s: 1.5 + r() * 3.5, v: 18 + r() * 46, p: r() * 6.28, a: .12 + r() * .3}); return {dust}; },
+  gl(t) { const inn = E.out5(prog(t, 0, 1.5)), s = lerp(.2, 1, E.back(prog(t, 0, 1.1))), cam = camera({at: [0, 0, 0], yaw: lerp(1.1, 0, inn) + Math.sin(t * .9) * .16, pitch: lerp(-.5, .06, inn) + Math.cos(t * .7) * .05, ppu: lerp(250, 285, E.io2(prog(t, 0, 4.2))), cy: 680});
+    const a = t * 1.9 - .4;
+    return {...cam, items: sparkItems(t, {s, spin: lerp(3.4, 0, inn) + t * .16, thick: 1.9, spec: 1.3}), light: [Math.cos(t * .8) * .6, .7, .7], center: [0, 0, 0], radius: 1.8, amb: .6, l2: [Math.cos(a) * 1.9, Math.sin(a) * 1.5, 1.25], l2i: 1.15}; },
+  under(ctx, t) { /* light behind the spark, drawn before the 3D layer */
+    const k = E.out3(prog(t, .1, 1.2)), pulse = 1 + Math.sin(t * 2.2) * .05, g = ctx.createRadialGradient(540, 680, 0, 540, 680, 560 * pulse);
+    g.addColorStop(0, rgba(C.clay, .42 * k)); g.addColorStop(.45, rgba(C.clay, .13 * k)); g.addColorStop(1, rgba(C.clay, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 1340);
+    const fl = Math.max(0, 1 - Math.abs(t - 1.25) / .7), g2 = ctx.createRadialGradient(540, 680, 0, 540, 680, 700); g2.addColorStop(0, `rgba(255,236,224,${.5 * fl})`); g2.addColorStop(1, 'rgba(255,236,224,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(540, 680); ctx.scale(1, .035 + fl * .02); ctx.translate(-540, -680); ctx.fillStyle = g2; ctx.fillRect(-200, -400, W + 400, 2100); ctx.restore(); },
+  draw(ctx, t, sc, S) {
+    ctx.save(); S.dust.forEach(d => { const y = ((d.y - t * d.v) % H + H) % H, x = d.x + Math.sin(t * .7 + d.p) * 22, a = d.a * E.out3(prog(t, .2, 1)) * (.6 + .4 * Math.sin(t * 2 + d.p)); ctx.globalAlpha = a; ctx.fillStyle = d.s > 3.6 ? C.clay : C.ivory; ctx.beginPath(); ctx.arc(x, y, d.s, 0, 6.2832); ctx.fill(); }); ctx.restore();
+    const a = ap(t, 1.0), b = ap(t, 1.15, .7), c = ap(t, 1.5), d = ap(t, 1.75);
+    text(ctx, L.outro.made.toUpperCase(), 540, 1110, {s: 28, w: 700, c: sc.fg, a: a.a * .7, dy: a.dy, al: 'center', ls: .2});
+    /* wordmark with a band of light passing over it */
+    const WM = {f: 'serif', w: 500, s: 168, ls: -.04}, m = text(ctx, 'claude-recap', 540, 0, {...WM, dry: true, al: 'center'});
+    wm.width = W; wm.height = 300; const x = wm.getContext('2d'); x.clearRect(0, 0, W, 300);
+    text(x, 'claude-recap', 540, 210, {...WM, s: m.s, c: C.ivory, al: 'center'});
+    const sw = lerp(-500, W + 500, E.io2(prog(t, 1.5, 1.5))), gr = x.createLinearGradient(sw - 260, 0, sw + 260, 0); gr.addColorStop(0, 'rgba(217,119,87,0)'); gr.addColorStop(.5, 'rgba(240,150,118,.95)'); gr.addColorStop(1, 'rgba(217,119,87,0)');
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = gr; x.fillRect(0, 0, W, 300); x.globalCompositeOperation = 'source-over';
+    ctx.save(); ctx.globalAlpha = b.a; ctx.drawImage(wm, 0, 1050 + b.dy); ctx.restore();
+    text(ctx, M.link, 540, 1376, {s: 40, w: 700, c: sc.ac, a: c.a, dy: c.dy, al: 'center'});
+    text(ctx, L.outro.cta, 540, 1452, {s: 32, w: 500, c: sc.fg, a: d.a * .78, dy: d.dy, al: 'center'});
+  }};
+const wm = document.createElement('canvas');
+const ORDER = ['intro', 'tokens', 'prompts', 'days', 'hours', 'models', 'projects', 'tools', 'prs', 'words', 'value', 'records', 'summary', 'outro'];
+ORDER.forEach(id => { SC[id].id = id; });
+
+/* ---------- timeline and compositing ---------- */
+const view = document.getElementById('view'), octx = view.getContext('2d', {alpha: false});
+const layers = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return {c, x: c.getContext('2d', {alpha: false})}; });
+let TL = [], TOTAL = 0;
+const state = {scenes: OPTS.scenes.slice(), seconds: OPTS.seconds || 2.8};
+function available(id) { return !!SC[id] && SC[id].has(); }
+function buildTimeline() {
+  const ids = ORDER.filter(id => state.scenes.includes(id) && available(id)); let t = 0;
+  TL = ids.map((id, i) => { const sc = SC[id], dur = sc.fixed || state.seconds * (sc.w || 1), o = {sc, start: t, dur, S: sc.build ? sc.build() : {}}; t += dur - XF; return o; });
+  TOTAL = TL.length ? TL[TL.length - 1].start + TL[TL.length - 1].dur : 0;
+}
+function compose(e, tl, layer) {
+  const ctx = layer.x, sc = e.sc; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = sc.bg; ctx.fillRect(0, 0, W, H);
+  /* soft moving light on the backdrop */
+  const dark = lum(sc.bg) < .3, gx = 540 + Math.sin(tl * .5 + e.start) * 260, gy = 700 + Math.cos(tl * .4) * 160, g = ctx.createRadialGradient(gx, gy, 0, gx, gy, 1100);
+  g.addColorStop(0, `rgba(255,255,255,${dark ? .07 : .16})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const v = ctx.createRadialGradient(540, 960, 700, 540, 960, 1300); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${dark ? .28 : .1})`); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  if (sc.under) sc.under(ctx, tl, sc, e.S);
+  let vp = null;
+  if (sc.gl) { const spec = sc.gl(tl, e.S); if (spec) { vp = spec.vp; if (G) { G.render(spec); ctx.drawImage(GLC, 0, 0); } } }
+  sc.draw(ctx, tl, sc, e.S, vp);
+}
+function renderFrame(t) {
+  t = clamp(t, 0, Math.max(0, TOTAL - 1e-4));
+  let i = TL.findIndex(e => t < e.start + e.dur); if (i < 0) i = TL.length - 1;
+  const A = TL[i], B = TL[i + 1];
+  compose(A, t - A.start, layers[0]); octx.globalAlpha = 1; octx.drawImage(layers[0].c, 0, 0);
+  if (B && t >= B.start) {
+    const p = E.io3(clamp((t - B.start) / XF)); compose(B, t - B.start, layers[1]);
+    octx.save(); octx.beginPath(); octx.arc(W / 2, H + 260, p * 2400, 0, Math.PI * 2); octx.clip(); octx.drawImage(layers[1].c, 0, 0); octx.restore();
+    octx.save(); octx.strokeStyle = rgba(B.sc.ac === B.sc.bg ? B.sc.fg : B.sc.ac, .9 * (1 - p)); octx.lineWidth = 14; octx.beginPath(); octx.arc(W / 2, H + 260, p * 2400, 0, Math.PI * 2); octx.stroke(); octx.restore();
+  }
+}
+
+/* ---------- MP4 writer (one H.264 track) ---------- */
+function mp4(samples, avcC, fps) {
+  const enc = new TextEncoder(), cat = arr => { const n = arr.reduce((a, b) => a + b.length, 0), o = new Uint8Array(n); let p = 0; for (const a of arr) { o.set(a, p); p += a.length; } return o; };
+  const u32 = n => new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]), u16 = n => new Uint8Array([(n >> 8) & 255, n & 255]), z = n => new Uint8Array(n), s4 = s => enc.encode(s);
+  const box = (type, ...p) => { const body = cat(p); return cat([u32(body.length + 8), s4(type), body]); }, full = (type, v, flags, ...p) => box(type, new Uint8Array([v, (flags >> 16) & 255, (flags >> 8) & 255, flags & 255]), ...p);
+  const TS = 30000, delta = Math.round(TS / fps), n = samples.length, MAT = cat([u32(0x10000), z(12), u32(0x10000), z(12), u32(0x40000000)]);
+  const offs = samples.map((s, i) => Math.round(s.ts * TS / 1e6) - i * delta), shift = -Math.min(0, ...offs), reorder = offs.some(o => o !== 0);
+  const durMs = Math.round(n * 1000 / fps), ftyp = box('ftyp', s4('isom'), u32(0x200), s4('isom'), s4('iso2'), s4('avc1'), s4('mp41'));
+  const stsd = full('stsd', 0, 0, u32(1), box('avc1', z(6), u16(1), z(16), u16(W), u16(H), u32(0x480000), u32(0x480000), z(4), u16(1), z(32), u16(0x18), u16(0xFFFF), box('avcC', avcC), box('pasp', u32(1), u32(1))));
+  const stts = full('stts', 0, 0, u32(1), u32(n), u32(delta));
+  const ctts = reorder ? full('ctts', 0, 0, u32(n), ...samples.map((s, i) => cat([u32(1), u32(offs[i] + shift)]))) : z(0);
+  const keys = samples.map((s, i) => (s.key ? i + 1 : 0)).filter(Boolean), stss = full('stss', 0, 0, u32(keys.length), ...keys.map(u32));
+  const stsc = full('stsc', 0, 0, u32(1), u32(1), u32(n), u32(1)), stsz = full('stsz', 0, 0, u32(0), u32(n), ...samples.map(s => u32(s.data.length)));
+  const build = off => { const stbl = box('stbl', stsd, stts, ctts, stss, stsc, stsz, full('stco', 0, 0, u32(1), u32(off)));
+    const minf = box('minf', full('vmhd', 0, 1, z(8)), box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), stbl);
+    const mdia = box('mdia', full('mdhd', 0, 0, u32(0), u32(0), u32(TS), u32(n * delta), u16(0x55C4), u16(0)), full('hdlr', 0, 0, u32(0), s4('vide'), z(12), s4('VideoHandler'), z(1)), minf);
+    const edts = shift ? box('edts', full('elst', 0, 0, u32(1), u32(durMs), u32(shift), u32(0x10000))) : z(0);
+    const trak = box('trak', full('tkhd', 0, 3, u32(0), u32(0), u32(1), u32(0), u32(durMs), z(8), u16(0), u16(0), u16(0), u16(0), MAT, u32(W << 16), u32(H << 16)), edts, mdia);
+    return box('moov', full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(durMs), u32(0x10000), u16(0x100), z(10), MAT, z(24), u32(2)), trak); };
+  const moov = build(ftyp.length + build(0).length + 8), total = samples.reduce((a, s) => a + s.data.length, 0);
+  return new Blob([ftyp, moov, u32(total + 8), s4('mdat'), ...samples.map(s => s.data)], {type: 'video/mp4'});
+}
+async function pickCodec() {
+  if (typeof VideoEncoder === 'undefined') return null;
+  for (const codec of ['avc1.64002A', 'avc1.640033', 'avc1.4D402A', 'avc1.42E02A', 'avc1.42002A']) {
+    const cfg = {codec, width: W, height: H, bitrate: OPTS.bitrate || Math.round(clamp(34 * 8e6 / Math.max(1, TOTAL), 3e6, 9e6)), framerate: FPS, avc: {format: 'avc'}, latencyMode: 'quality'};
+    try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) { /* try the next profile */ }
+  }
+  return null;
+}
+async function exportVideo(onProgress) {
+  const cfg = await pickCodec(); if (!cfg) { const e = new Error('no H.264 encoder'); e.code = 'no-encoder'; throw e; }
+  const samples = []; let avcC = null, fail = null;
+  const enc = new VideoEncoder({error: e => { fail = e; }, output: (ch, md) => { if (md && md.decoderConfig && md.decoderConfig.description && !avcC) avcC = new Uint8Array(md.decoderConfig.description.slice ? md.decoderConfig.description.slice(0) : md.decoderConfig.description.buffer);
+    const d = new Uint8Array(ch.byteLength); ch.copyTo(d); samples.push({data: d, key: ch.type === 'key', ts: ch.timestamp}); }});
+  enc.configure(cfg);
+  const n = Math.round(TOTAL * FPS), t0 = performance.now();
+  for (let i = 0; i < n; i++) {
+    if (fail) throw fail;
+    renderFrame(i / FPS);
+    const vf = new VideoFrame(view, {timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS)}); enc.encode(vf, {keyFrame: i % FPS === 0}); vf.close();
+    while (enc.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 2));
+    if (i % 15 === 0) { onProgress && onProgress(i / n); await new Promise(r => setTimeout(r, 0)); }
+  }
+  await enc.flush(); enc.close(); if (fail) throw fail;
+  if (!avcC || !samples.length) { const e = new Error('encoder produced no output'); e.code = 'no-encoder'; throw e; }
+  return {blob: mp4(samples, avcC, FPS), frames: n, ms: Math.round(performance.now() - t0), codec: cfg.codec, seconds: n / FPS};
+}
+
+/* ---------- player and panel ---------- */
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), AUTO = q.get('auto'), BASE = q.get('t') ? '/t/' + q.get('t') : null;
+let playing = true, tNow = 0, last = 0, busy = false;
+function fmt(t) { return nf(t, 1) + ' / ' + nf(TOTAL, 1) + ' s'; }
+function loop(now) { if (!busy) { if (playing) { tNow += last ? Math.min(.1, (now - last) / 1000) : 0; if (tNow >= TOTAL) tNow = 0; $('scrub').value = Math.round(tNow / TOTAL * 1000); } renderFrame(tNow); $('clock').textContent = fmt(tNow); } last = now; requestAnimationFrame(loop); }
+function presetOf() {
+  const cur = ORDER.filter(id => id !== 'outro' && state.scenes.includes(id) && available(id)).join();
+  for (const [k, v] of Object.entries(OPTS.presets)) if (ORDER.filter(id => v.includes(id) && available(id)).join() === cur) return k;
+  return 'custom';
+}
+function panel() {
+  const U = L.ui; document.title = U.title + ' · ' + M.label; $('ptitle').textContent = U.title; $('lpreset').textContent = U.preset; $('lscenes').textContent = U.scenes; $('gen').textContent = U.generate; $('hint').textContent = U.hint;
+  const sel = $('preset'); sel.innerHTML = ''; Object.keys(OPTS.presets).concat(['custom']).forEach(k => { if (k !== 'custom' && (!OPTS.presets[k].some(available) || (OPTS.presets[k].includes('projects') && !available('projects')))) return; const o = document.createElement('option'); o.value = k; o.textContent = U.presets[k] || k; sel.appendChild(o); });
+  const box = $('scenes'); box.innerHTML = '';
+  ORDER.filter(available).forEach(id => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = state.scenes.includes(id); c.dataset.id = id;
+    c.onchange = () => { state.scenes = ORDER.filter(x => (x === id ? c.checked : state.scenes.includes(x))); refresh(false); }; l.appendChild(c); l.appendChild(document.createTextNode(id === 'outro' ? U.outro : (L.sceneNames[id] || id))); box.appendChild(l); });
+  sel.onchange = () => { if (sel.value === 'custom') return; const keepOutro = state.scenes.includes('outro') || !available('outro'); state.scenes = OPTS.presets[sel.value].slice().concat(keepOutro ? ['outro'] : []); refresh(true); };
+  $('sec').value = state.seconds; $('sec').oninput = () => { state.seconds = +$('sec').value; refresh(false); };
+  $('bplay').onclick = () => { playing = !playing; $('bplay').textContent = playing ? U.pause : U.play; }; $('bplay').textContent = U.pause;
+  $('scrub').oninput = () => { tNow = $('scrub').value / 1000 * TOTAL; };
+  $('gen').onclick = async () => { if (busy) return; busy = true; $('gen').disabled = true; $('dl').hidden = true;
+    try { const r = await exportVideo(p => { $('status').textContent = tr(U.generating, {p: Math.round(p * 100)}); }); const url = URL.createObjectURL(r.blob), a = $('dl'); a.href = url; a.download = 'claude-recap-reel.mp4'; a.textContent = U.download; a.hidden = false;
+      $('status').textContent = tr(U.done, {mb: nf(r.blob.size / 1048576, 1), s: nf(r.seconds, 1)}); a.click(); }
+    catch (e) { $('status').textContent = e.code === 'no-encoder' ? U.noEncoder : String(e.message || e); }
+    busy = false; $('gen').disabled = false; };
+  refresh(true);
+}
+function refresh(rebuildChecks) {
+  buildTimeline(); if (tNow > TOTAL) tNow = 0;
+  if (rebuildChecks) document.querySelectorAll('#scenes input').forEach(c => { c.checked = state.scenes.includes(c.dataset.id); });
+  $('preset').value = presetOf(); $('lsec').textContent = L.ui.seconds + ' · ' + tr(L.ui.length, {s: nf(TOTAL, 1)});
+}
+
+/* ---------- headless driver: reel.py opens the page with ?auto=... and receives the result by POST ---------- */
+const post = (path, body) => fetch(BASE + path, {method: 'POST', body});
+const status = o => post('/status', JSON.stringify(o)).catch(() => {});
+async function auto(fontsOk) {
+  document.body.classList.add('auto');
+  try {
+    buildTimeline();
+    await status({stage: 'start', scenes: TL.map(e => e.sc.id), seconds: TOTAL, frames: Math.round(TOTAL * FPS), fonts: fontsOk, webgl: !!G});
+    const png = async (t, name) => { renderFrame(t); const b = await new Promise(r => view.toBlob(r, 'image/png')); await post('/png?name=' + encodeURIComponent(name), b); };
+    if (AUTO === 'frames') { const ts = (q.get('at') || '').split(',').filter(Boolean).map(Number); for (let i = 0; i < ts.length; i++) await png(ts[i], 'frame-' + String(i + 1).padStart(2, '0') + '.png'); await status({stage: 'done', frames: ts.length}); return; }
+    const pe = TL.find(e => e.sc.id === 'summary') || TL[0]; await png(pe.start + pe.dur - XF - .1, 'poster.png');
+    if (AUTO === 'jpeg') { const n = Math.round(TOTAL * FPS); for (let i = 0; i < n; i++) { renderFrame(i / FPS); const b = await new Promise(r => view.toBlob(r, 'image/jpeg', .95)); await post('/frame?i=' + i, b); if (i % 30 === 0) await status({stage: 'progress', i, n}); } await status({stage: 'done', frames: n, mode: 'jpeg'}); return; }
+    const r = await exportVideo(p => { status({stage: 'progress', i: Math.round(p * TOTAL * FPS), n: Math.round(TOTAL * FPS)}); });
+    await post('/video', r.blob); await status({stage: 'done', frames: r.frames, ms: r.ms, codec: r.codec, bytes: r.blob.size, seconds: r.seconds});
+  } catch (e) { await status({stage: 'error', code: e.code || 'exception', message: String(e && (e.stack || e.message) || e)}); }
+}
+/* Used by the tests: builds the normal page, presses the generate button and reports what the person would see. */
+async function uiCheck() {
+  try { panel(); requestAnimationFrame(loop); $('dl').addEventListener('click', e => e.preventDefault()); $('gen').click();
+    for (let i = 0; i < 4000 && $('gen').disabled; i++) await new Promise(r => setTimeout(r, 50));
+    await status({stage: 'done', ui: true, text: $('status').textContent, link: !$('dl').hidden && $('dl').href.startsWith('blob:'), preset: $('preset').value, boxes: document.querySelectorAll('#scenes input').length});
+  } catch (e) { await status({stage: 'error', code: 'exception', message: String(e && (e.stack || e.message) || e)}); }
+}
+(() => {
+  const faces = ['400 20px "DM Sans"', '500 20px "DM Sans"', '600 20px "DM Sans"', '700 20px "DM Sans"', '400 20px Newsreader', '500 20px Newsreader', 'italic 400 20px Newsreader', 'italic 500 20px Newsreader'];
+  let done = false;
+  const go = () => { if (done) return; done = true; const ok = !!document.fonts && [...document.fonts].some(f => /Newsreader/.test(f.family) && f.status === 'loaded');
+    if (AUTO === 'ui' && BASE) uiCheck(); else if (AUTO && BASE) auto(ok); else { panel(); requestAnimationFrame(loop); } };
+  if (!document.fonts || !document.fonts.load) { go(); return; }
+  Promise.all(faces.map(f => document.fonts.load(f).catch(() => null))).then(go, go); setTimeout(go, AUTO ? 8000 : 3500);
+})();
+window.addEventListener('error', e => { if (AUTO && BASE) status({stage: 'error', code: 'exception', message: String(e.message) + ' @' + e.lineno}); });
+</script>
+</body>
+</html>

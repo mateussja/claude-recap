@@ -150,6 +150,29 @@ class Options(unittest.TestCase):
         self.assertEqual(reel.resolve_options(None, ns(seconds_per_scene=0.2), make_data())[0]['seconds'], 1.6)
 
 
+class WeekdayAverage(unittest.TestCase):
+    def test_average_is_per_active_day_of_each_weekday(self):
+        days = [{'date': '2026-11-02', 'prompts': 10, 'active': True},     # Monday
+                {'date': '2026-11-09', 'prompts': 20, 'active': True},     # Monday
+                {'date': '2026-11-16', 'prompts': 0, 'active': False},     # Monday with no activity: not in the average
+                {'date': '2026-11-03', 'prompts': 0, 'active': True},      # Tuesday with activity and no prompt: in the average
+                {'date': '2026-11-10', 'prompts': 9, 'active': True},
+                {'date': 'not a date', 'prompts': 99, 'active': True}]
+        self.assertEqual(reel.weekday_avg(days), [15.0, 4.5, 0, 0, 0, 0, 0])
+        self.assertEqual(reel.weekday_avg([]), [])
+        self.assertEqual(reel.weekday_avg(None), [])
+
+    def test_page_data_carries_it_and_it_adds_up(self):
+        data = make_data()
+        avg = reel.slim(data, ['prompts'])['weekday_avg']
+        self.assertEqual(len(avg), 7)
+        active = [0] * 7
+        for r in data['days']:
+            if r['active']:
+                active[date.fromisoformat(r['date']).weekday()] += 1
+        self.assertAlmostEqual(sum(a * n for a, n in zip(avg, active)), data['k']['prompts'], delta=0.05 * sum(active))
+
+
 class Locales(unittest.TestCase):
     def keys(self, d, prefix=''):
         out = set()

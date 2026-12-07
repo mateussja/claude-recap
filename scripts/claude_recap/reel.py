@@ -16,6 +16,7 @@ import sys
 import tempfile
 import threading
 import time
+from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -126,6 +127,21 @@ def resolve_options(cfg, args, data):
             'name': str(name or '').strip(), 'fps': 30, 'presets': PRESETS}, None
 
 
+def weekday_avg(days):
+    """Prompts of an average active day for each weekday, Monday first. Empty when no day can be read."""
+    tot, n = [0] * 7, [0] * 7
+    for d in days or []:
+        try:
+            a = date.fromisoformat(str(d.get('date'))).weekday()
+        except ValueError:
+            continue
+        p = d.get('prompts') or 0
+        if d.get('active') or p:
+            n[a] += 1
+            tot[a] += p
+    return [round(tot[a] / n[a], 1) if n[a] else 0 for a in range(7)] if any(n) else []
+
+
 def slim(data, scenes):
     """What the page gets. Project names go in only when the projects scene was asked for."""
     k = data.get('k') or {}
@@ -138,7 +154,7 @@ def slim(data, scenes):
         'models': [{x: m.get(x) for x in ('name', 'family', 'tokens')} for m in data.get('models') or []],
         'projects': [{x: p.get(x) for x in ('name', 'tokens', 'sessions')} for p in (data.get('projects') or [])[:5]] if 'projects' in scenes else [],
         'tools': [{'key': t.get('key'), 'count': t.get('count', 0)} for t in data.get('tools') or []],
-        'hours': list(data.get('hours') or []), 'weekdays': list(data.get('weekdays') or []),
+        'hours': list(data.get('hours') or []), 'weekdays': list(data.get('weekdays') or []), 'weekday_avg': weekday_avg(data.get('days')),
         'words': [{'word': w.get('word'), 'count': w.get('count', 0)} for w in (data.get('words') or [])[:9]],
     }
 

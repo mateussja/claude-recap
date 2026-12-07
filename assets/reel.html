@@ -421,15 +421,24 @@ SC.tokens = {bg: C.ink, fg: C.ivory, ac: C.clay, w: 1.05,
 
 SC.prompts = {bg: C.clay, fg: C.ink, ac: C.ivory, mark: C.ink, w: 1,
   has: () => K.prompts > 0,
-  build() { const wd = DATA.weekdays || [], ms = TOT ? (wd.some(v => v > 0) ? wd.map((v, i) => ({prompts: v, lab: WDS[i]})) : []) : DATA.months.slice(-12).map(m => ({prompts: m.prompts, lab: L.months[+m.month.slice(5) - 1]}));
-    return {ms, mx: Math.max(1, ...ms.map(m => m.prompts))}; },
+  /* One bar per month with its total. With the calendar off, one bar per weekday with the prompts of an average active day. The figure rides on top of its bar. */
+  build() { const wd = DATA.weekdays || [], av = DATA.weekday_avg || [], avg = TOT && av.length === 7 && av.some(v => v > 0);
+    const ms = TOT ? (avg ? av : wd.some(v => v > 0) ? wd : []).map((v, i) => ({prompts: v, lab: WDS[i]})) : DATA.months.slice(-12).map(m => ({prompts: m.prompts, lab: L.months[+m.month.slice(5) - 1]}));
+    return {ms, avg, mx: Math.max(0, ...ms.map(m => m.prompts)) || 1}; },
   gl(t, S) { const n = S.ms.length, span = Math.min(4.3, n * .62), bw = span / n, cam = camera({at: [0, .8, 0], yaw: lerp(.42, .14, E.io2(prog(t, 0, 3.2))), pitch: .27, ppu: 178, cy: 1130});
     S.span = span; S.bw = bw;
     const items = S.ms.map((m, i) => { const g = grow(t, .35 + i * .06, .85), h = Math.max(.04, m.prompts / S.mx * 2.05) * g + .004; return {mesh: 'box', m: m4.trs([-span / 2 + bw * (i + .5), 0, 0], [bw * .7, h, .66]), c: hex(m.prompts === S.mx ? C.ivory : INK3), spec: .5}; });
     return {...cam, items, light: [.5, .85, .5], center: [0, .7, 0], radius: 3.2, amb: .74, l2: [lerp(3, -3, prog(t, .2, 2.6)), 1.8, 1.8], l2i: .45, ground: {m: m4.trs([0, 0, 0], [9, 1, 9]), k: .3, rad: 4.6}}; },
   draw(ctx, t, sc, S, vp) { head(ctx, t, sc, L.prompts.label); hero(ctx, t, K.prompts, {c: sc.ac, fg: sc.fg, s: 320, y: 690});
-    if (vp) S.ms.forEach((m, i) => { const p = project(vp, [-S.span / 2 + S.bw * (i + .5), 0, .5]), a = ap(t, .5 + i * .05); text(ctx, m.lab, p[0], p[1] + 44, {s: S.ms.length > 9 ? 22 : 26, w: 600, c: sc.fg, a: a.a * .75, al: 'center', max: Math.max(30, S.bw * 178 - 8)}); });
-    caption(ctx, t, sc, [tr(L.prompts.convs, {n: nf(K.conversations), _n: K.conversations})], .95, 1540); }};
+    const many = S.ms.length > 9, max = Math.max(30, S.bw * 178 - 8), V = {f: 'serif', w: 500, ls: -.03, c: sc.fg, al: 'center'}, val = (m, g) => (S.avg ? nf(m.prompts * g, m.prompts < 10 ? 1 : 0) : big(Math.round(m.prompts * g)));
+    /* one size for every figure: the largest at which the widest of them stays inside its bar */
+    const vs = Math.min(...S.ms.map(m => text(ctx, val(m, 1), 0, 0, {...V, s: many ? 30 : 40, max: max * .86, dry: true}).s));
+    if (vp) S.ms.forEach((m, i) => { const x = -S.span / 2 + S.bw * (i + .5), p = project(vp, [x, 0, .5]), a = ap(t, .5 + i * .05);
+      text(ctx, m.lab, p[0], p[1] + 44, {s: many ? 22 : 26, w: 600, c: sc.fg, a: a.a * .75, al: 'center', max});
+      const g = Math.min(1, grow(t, .35 + i * .06, .85)), top = project(vp, [x, Math.max(.04, m.prompts / S.mx * 2.05) * g + .004, 0]);
+      text(ctx, val(m, g), top[0], top[1] - 30, {...V, s: vs, a: prog(t, .45 + i * .06, .35), max}); });
+    const convs = tr(L.prompts.convs, {n: nf(K.conversations), _n: K.conversations});
+    if (S.avg) caption(ctx, t, sc, [L.prompts.avg, convs], .95, 1500); else caption(ctx, t, sc, [convs], .95, 1540); }};
 
 SC.days = {bg: C.manilla, fg: C.ink, ac: C.clay, w: 1.1,
   has: () => DATA.days.length > 0 && K.active_days > 0,
@@ -470,22 +479,33 @@ SC.hours = {bg: C.sky, fg: C.ink, ac: C.ivory, mark: C.ink, w: 1,
     if (vp && S.any) { [0, 6, 12, 18].forEach((h, i) => { const a = h / 24 * Math.PI * 2, p = project(vp, [Math.sin(a) * 2.14, 0, -Math.cos(a) * 2.14]), e = ap(t, .6 + i * .06); text(ctx, hr(h), p[0], p[1] + 10, {s: 28, w: 600, c: sc.fg, a: e.a * .75, al: 'center', max: 110}); }); }
     caption(ctx, t, sc, act ? [tr(L.hours.equiv, {n: nf(K.hours_days_equiv, 1)}), S.any ? tr(L.hours.peak, {h: hr(K.peak_hour)}) : ''] : [], .95, 1510); }};
 
+/* Share of tokens with one decimal, so small models do not all read as 0%. */
+const pct1 = p => (p >= 99.95 ? nf(100) : p < .05 ? '<' + nf(.1, 1) : nf(p, 1)) + '%';
 SC.models = {bg: C.ink, fg: C.ivory, ac: C.clay, w: 1,
   has: () => (DATA.models || []).length > 0,
-  build() { const ms = DATA.models.slice(0, 7), tot = sum(ms.map(m => m.tokens)) || 1, seen = {};
-    ms.forEach(m => { const pal = FAMCOL[m.family] || FAMCOL.other, i = seen[m.family] || 0; m.col = pal[i % pal.length]; seen[m.family] = i + 1; });
-    const pk = packCircles(ms.map(m => ({...m, r: Math.max(.16, Math.sqrt(m.tokens / tot))})), .05), k = Math.min(4.3 / pk.w, 3.0 / pk.h, 1.9);
-    pk.cs.forEach(c => { c.x *= k; c.y *= k; c.r *= k; }); return {cs: pk.cs, h: pk.h * k}; },
-  gl(t, S) { const yaw = Math.sin(t * .9) * .2 - .05, cam = camera({at: [0, 0, 0], yaw, pitch: .1, ppu: 186, cy: 1110});
+  /* Up to eight spheres: every model when there are eight or fewer, else the top seven and one sphere for the rest. Shares are of all tokens. */
+  build() { const all = DATA.models, tot = sum(all.map(m => m.tokens)) || 1, cut = all.length > 8 ? 7 : 8, ms = all.slice(0, cut).map(m => ({...m})), rest = all.slice(cut), seen = {};
+    if (rest.length) ms.push({name: tr(L.models.others, {n: nf(rest.length), _n: rest.length}), family: '', tokens: sum(rest.map(m => m.tokens)), rest: true});
+    ms.forEach(m => { const pal = m.rest ? ['#8A887E'] : FAMCOL[m.family] || FAMCOL.other, key = m.rest ? '' : FAMCOL[m.family] ? m.family : 'other', i = seen[key] || 0; m.col = pal[i % pal.length]; seen[key] = i + 1; m.pct = m.tokens / tot * 100; });
+    const pk = packCircles(ms.map(m => ({...m, r: Math.max(.16, Math.sqrt(m.tokens / tot))})), .05), k = Math.min(4.3 / pk.w, 2.8 / pk.h, 1.9);
+    pk.cs.forEach(c => { c.x *= k; c.y *= k; c.r *= k; }); return {ms, cs: pk.cs, h: pk.h * k}; },
+  gl(t, S) { const yaw = Math.sin(t * .9) * .2 - .05, cam = camera({at: [0, 0, 0], yaw, pitch: .1, ppu: 186, cy: 1080});
     const fl = -S.h / 2 - .22, items = S.cs.map((c, i) => { const e = pop(t, .3 + i * .1, .75), bob = Math.sin(t * 1.5 + i * 1.7) * .035; return {mesh: 'sphere', m: m4.trs([c.x, c.y + bob, 0], c.r * e + .0005), c: hex(c.m.col), spec: .7}; });
     S.fl = fl;
     return {...cam, items, light: [-.35, .9, .5], center: [0, 0, 0], radius: 3.4, amb: .7, l2: [Math.cos(t * 1.2 + 1) * 3, 1.5, 2.6], l2i: .7, ground: {m: m4.trs([0, fl, 0], [9, 1, 9]), c: hex('#22221f'), a: 1, k: .6, rad: 4.4, center: [0, fl, 0]}}; },
   draw(ctx, t, sc, S, vp) { head(ctx, t, sc, L.models.label);
     const fam = K.top_family && K.top_family !== 'other' ? K.top_family[0].toUpperCase() + K.top_family.slice(1) : DATA.models[0].name;
     hero(ctx, t, 0, {c: sc.ac, fg: sc.fg, s: 250, y: 650, fixed: fam, unit: tr(L.models.pct, {p: nf(K.top_family_pct)}), ur: .27});
+    const sub = ap(t, .7); text(ctx, tr(L.models.count, {n: nf(K.models_used), _n: K.models_used}), SAFE.l, 738, {s: 36, w: 500, c: sc.fg, a: sub.a * .82, dy: sub.dy, ls: -.01});
     if (vp) S.cs.forEach((c, i) => { const p = project(vp, [c.x, c.y, 0]), r = c.r * 186, e = ap(t, .65 + i * .1); if (r < 84) return; const tc = lum(c.m.col) > .42 ? C.ink : C.ivory, fs = Math.min(48, r / 3.3);
-      text(ctx, c.m.name, p[0], p[1] - 2, {s: fs, w: 600, c: tc, a: e.a, al: 'center', max: r * 1.6}); text(ctx, big(c.m.tokens), p[0], p[1] + fs * .95, {s: fs * .74, w: 500, c: tc, a: e.a * .85, al: 'center', max: r * 1.5}); });
-    caption(ctx, t, sc, [tr(L.models.count, {n: nf(K.models_used), _n: K.models_used})], .95, 1540); }};
+      text(ctx, c.m.name, p[0], p[1] - 2, {s: fs, w: 600, c: tc, a: e.a, al: 'center', max: r * 1.6}); text(ctx, pct1(c.m.pct), p[0], p[1] + fs * .95, {s: fs * .74, w: 500, c: tc, a: e.a * .85, al: 'center', max: r * 1.5}); });
+    /* legend: one line per sphere, ranked down the left column and then the right one */
+    const n = S.ms.length, rows = Math.ceil(n / 2), cw = (SAFE.r - SAFE.l - 56) / 2, y0 = rows > 3 ? 1420 : 1446;
+    const pw = Math.max(...S.ms.map(m => measure(ctx, pct1(m.pct), {w: 500}, 30))), nw = cw - 40 - pw - 18, ns = Math.max(20, Math.min(...S.ms.map(m => text(ctx, m.name, 0, 0, {s: 30, w: 600, max: nw, dry: true}).s)));
+    S.ms.forEach((m, i) => { const col = Math.floor(i / rows), x = SAFE.l + col * (cw + 56), y = y0 + (i % rows) * 58, a = ap(t, .95 + i * .07);
+      ctx.save(); ctx.globalAlpha = a.a; ctx.fillStyle = m.col; ctx.beginPath(); ctx.arc(x + 13, y - 10 + a.dy, 13, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      text(ctx, pct1(m.pct), x + cw, y, {s: 30, w: 500, c: sc.fg, a: a.a * .78, al: 'right', dy: a.dy, max: 130});
+      text(ctx, m.name, x + 40, y, {s: ns, w: 600, c: sc.fg, a: a.a, dy: a.dy, max: nw}); }); }};
 
 SC.tools = {bg: C.cactus, fg: C.ink, ac: C.clayDeep, w: 1,
   has: () => K.tool_calls >= 50 && (DATA.tools || []).length > 0,
@@ -536,16 +556,16 @@ SC.words = {bg: C.heather, fg: C.ink, ac: C.clayDeep, w: 1.15,
     lay.forEach((o, i) => { const e = ap(t, .95 + i * .09, .5), sc2 = lerp(.86, 1, E.out3(prog(t, .95 + i * .09, .5)));
       ctx.save(); ctx.translate(o.x, o.base + e.dy * .5); ctx.scale(sc2, sc2); text(ctx, o.w.word, 0, 0, {...F, s: o.s, c: i % 3 === 0 ? sc.ac : sc.fg, a: e.a, max: 2000}); ctx.restore(); }); }};
 
-/* Totals turned into things with a size: a shelf of books for the words Claude wrote, then three more comparisons. */
+/* What Claude wrote, turned into things with a size: a shelf of books for the words, then lines of code and files on a ruled row. */
 SC.scale = {bg: C.olive, fg: C.ivory, ac: C.manilla, mark: C.ivory, w: 1.35,
+  /* Two more things Claude wrote, each as [value, label]. Rates fill in when there is no code to count. */
   stats() { const R = [];
-    if (K.hours_days_equiv >= 1) R.push(['≈ ' + nf(K.hours_days_equiv, 1), L.scale.days]);
-    if (K.prs_additions > 0) R.push([big(K.prs_additions, 2), L.scale.lines]);
-    if (K.actions_per_hour > 0) R.push([nf(K.actions_per_hour), L.scale.actions]);
-    if (K.tokens_per_active_day > 0) R.push([big(K.tokens_per_active_day, 0), L.scale.tokens]);
-    if (K.prompts_per_active_day >= 1) R.push([nf(K.prompts_per_active_day, 1), L.scale.prompts]);
-    return R.slice(0, 3); },
-  has() { return K.books >= 1 && K.words_claude > 0 && this.stats().length >= 2; },
+    if (K.prs_additions > 0) R.push([K.prs_additions, L.scale.lines]);
+    if (K.files_edited > 0) R.push([K.files_edited, L.scale.files]);
+    if (K.actions_per_hour > 0) R.push([K.actions_per_hour, L.scale.actions]);
+    if (K.tokens_per_active_day > 0) R.push([K.tokens_per_active_day, L.scale.tokens]);
+    return R.slice(0, 2); },
+  has: () => K.books >= 1 && K.words_claude > 0,
   build() { const n = Math.max(1, Math.min(48, Math.round(K.books))), rnd = rng(23), th = Math.min(.2, 4.3 / n), cols = [C.manilla, C.ivory, C.clay, INK3, C.kraft, C.cactus, C.clayDeep, C.heather];
     return {n, th, R: this.stats(), books: [...Array(n)].map((_, i) => ({h: .95 + rnd() * .55, d: .62 + rnd() * .2, c: hex(cols[(i * 3 + Math.floor(rnd() * 2)) % cols.length]), lean: rnd() < .08 ? (rnd() - .5) * .16 : 0}))}; },
   gl(t, S) { const span = S.n * S.th, cam = camera({at: [0, .7, 0], yaw: lerp(-.46, -.12, E.io2(prog(t, 0, 3.6))), pitch: .26, ppu: 182, cy: 1150});
@@ -554,11 +574,14 @@ SC.scale = {bg: C.olive, fg: C.ivory, ac: C.manilla, mark: C.ivory, w: 1.35,
   draw(ctx, t, sc, S) { head(ctx, t, sc, L.scale.label);
     hero(ctx, t, Math.round(K.books), {c: sc.ac, fg: sc.fg, s: 300, y: 670, pre: '≈', unit: tr(L.scale.books, {p: nf(K.book_pages || 300), _n: Math.round(K.books)}), ur: .22, cd: 1.3});
     const a = ap(t, .7); text(ctx, tr(L.scale.words, {n: big(K.words_claude, 2)}), SAFE.l, 760, {s: 36, w: 500, c: sc.fg, a: a.a * .82, dy: a.dy, ls: -.01});
-    /* the other comparisons, larger than the usual three figures: here they are the subject */
-    const cw = (SAFE.r - SAFE.l - 60) / 3;
-    S.R.forEach((it, i) => { const b = ap(t, 1.2 + i * .14), x = SAFE.l + i * (cw + 30);
-      text(ctx, it[0], x, 1466, {f: 'serif', w: 500, s: 92, c: sc.ac, a: b.a, dy: b.dy, ls: -.035, max: cw});
-      wrap(ctx, it[1], x, 1520, {s: 30, w: 600, c: sc.fg, a: b.a * .86, dy: b.dy}, cw, 38, 2); }); }};
+    /* a ruled row under the shelf, so the two figures read as part of it */
+    const n = S.R.length; if (!n) return;
+    const gap = 64, cw = (SAFE.r - SAFE.l - gap * (n - 1)) / n, line = (x, y, w, h, al) => { ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = sc.fg; ctx.fillRect(x, y, w, h); ctx.restore(); };
+    line(SAFE.l, 1392, (SAFE.r - SAFE.l) * E.out5(prog(t, 1.0, .9)), 2, .32);
+    S.R.forEach((it, i) => { const b = ap(t, 1.2 + i * .16), e = E.expo(prog(t, 1.25 + i * .16, 1.1)), x = SAFE.l + i * (cw + gap);
+      if (i) line(x - gap / 2, 1424, 2, 164 * E.out5(prog(t, 1.2, .8)), .32);
+      text(ctx, it[0] >= 1e4 ? bigAt(it[0], e, 2) : nf(Math.round(it[0] * e)), x, 1508, {f: 'serif', w: 500, s: 108, c: sc.ac, a: b.a, dy: b.dy, ls: -.04, max: cw});
+      wrap(ctx, it[1], x, 1556, {s: 30, w: 600, c: sc.fg, a: b.a * .88, dy: b.dy, bal: true}, cw, 38, 2); }); }};
 
 SC.value = {bg: C.kraft, fg: C.ink, ac: C.ivory, mark: C.ink, w: 1,
   has: () => K.cost_usd >= 1,
@@ -572,6 +595,9 @@ SC.value = {bg: C.kraft, fg: C.ink, ac: C.ivory, mark: C.ink, w: 1,
 function wrap(ctx, s, x, y, o, maxW, lh, maxLines) {
   let size = o.s, lines;
   for (let it = 0; it < 12; it++) { lines = []; let cur = ''; for (const w of String(s).split(/\s+/)) { const tryS = cur ? cur + ' ' + w : w; if (measure(ctx, tryS, o, size) > maxW && cur) { lines.push(cur); cur = w; } else cur = tryS; } if (cur) lines.push(cur); if (lines.length <= maxLines) break; size *= .93; }
+  /* o.bal: two lines of about the same width, so the last word is not left alone */
+  if (o.bal && lines.length === 2) { const wide = l => Math.max(measure(ctx, l[0], o, size), measure(ctx, l[1], o, size));
+    for (;;) { const a = lines[0].split(' '); if (a.length < 2) break; const next = [a.slice(0, -1).join(' '), a[a.length - 1] + ' ' + lines[1]]; if (wide(next) >= wide(lines)) break; lines = next; } }
   lines.forEach((ln, i) => text(ctx, ln, x, y + i * lh * size / o.s, {...o, s: size, max: maxW}));
 }
 

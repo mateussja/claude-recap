@@ -52,7 +52,8 @@
   },
   "prompts": {
    "label": "Prompts enviados",
-   "convs": "{n} conversa aberta|{n} conversas abertas"
+   "convs": "{n} conversa aberta|{n} conversas abertas",
+   "avg": "Média de prompts por dia ativo"
   },
   "days": {
    "label": "Dias com atividade",
@@ -70,7 +71,8 @@
   "models": {
    "label": "Modelo mais usado",
    "pct": "{p}% dos tokens",
-   "count": "{n} modelo no período|{n} modelos diferentes no período"
+   "count": "{n} modelo no período|{n} modelos diferentes no período",
+   "others": "+{n} modelo|+{n} modelos"
   },
   "tools": {
    "label": "Ações executadas pelo Claude",
@@ -98,11 +100,10 @@
    "label": "Ordens de grandeza",
    "books": "livro de {p} páginas|livros de {p} páginas",
    "words": "{n} palavras escritas pelo Claude",
-   "days": "dias de 24 horas",
    "lines": "linhas de código em pull requests",
+   "files": "arquivos editados",
    "actions": "ações por hora ativa",
-   "tokens": "tokens por dia ativo",
-   "prompts": "prompts por dia ativo"
+   "tokens": "tokens por dia ativo"
   },
   "value": {
    "label": "Valor de tabela na API",
@@ -239,7 +240,8 @@
   },
   "prompts": {
    "label": "Prompts sent",
-   "convs": "{n} conversation started|{n} conversations started"
+   "convs": "{n} conversation started|{n} conversations started",
+   "avg": "Average prompts per active day"
   },
   "days": {
    "label": "Active days",
@@ -257,7 +259,8 @@
   "models": {
    "label": "Most used model",
    "pct": "{p}% of tokens",
-   "count": "{n} model in the period|{n} different models in the period"
+   "count": "{n} model in the period|{n} different models in the period",
+   "others": "+{n} model|+{n} models"
   },
   "tools": {
    "label": "Actions Claude ran",
@@ -285,11 +288,10 @@
    "label": "Orders of magnitude",
    "books": "book of {p} pages|books of {p} pages",
    "words": "{n} words written by Claude",
-   "days": "full 24-hour days",
    "lines": "lines of code in pull requests",
+   "files": "files edited",
    "actions": "actions per active hour",
-   "tokens": "tokens per active day",
-   "prompts": "prompts per active day"
+   "tokens": "tokens per active day"
   },
   "value": {
    "label": "API list-price value",
@@ -426,7 +428,8 @@
   },
   "prompts": {
    "label": "Prompts enviados",
-   "convs": "{n} conversación abierta|{n} conversaciones abiertas"
+   "convs": "{n} conversación abierta|{n} conversaciones abiertas",
+   "avg": "Promedio de prompts por día activo"
   },
   "days": {
    "label": "Días con actividad",
@@ -444,7 +447,8 @@
   "models": {
    "label": "Modelo más usado",
    "pct": "{p}% de los tokens",
-   "count": "{n} modelo en el periodo|{n} modelos distintos en el periodo"
+   "count": "{n} modelo en el periodo|{n} modelos distintos en el periodo",
+   "others": "+{n} modelo|+{n} modelos"
   },
   "tools": {
    "label": "Acciones ejecutadas por Claude",
@@ -472,11 +476,10 @@
    "label": "Órdenes de magnitud",
    "books": "libro de {p} páginas|libros de {p} páginas",
    "words": "{n} palabras escritas por Claude",
-   "days": "días de 24 horas",
    "lines": "líneas de código en pull requests",
+   "files": "archivos editados",
    "actions": "acciones por hora activa",
-   "tokens": "tokens por día activo",
-   "prompts": "prompts por día activo"
+   "tokens": "tokens por día activo"
   },
   "value": {
    "label": "Valor a precio de lista de la API",

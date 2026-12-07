@@ -55,15 +55,15 @@ Order is fixed. A scene whose data does not exist is skipped, and the command sa
 |---|---|---|
 | `intro` | Year, period, active days, a 3D spark | Any source |
 | `tokens` | Tokens processed, daily bars, cache share, output tokens, models | Claude Code |
-| `prompts` | Prompts sent, bars per month, conversations | Any source |
+| `prompts` | Prompts sent, one bar per month with its total on top, conversations | Any source |
 | `days` | Active days as a relief calendar, streaks | Any source |
 | `hours` | Active hours and a 24-hour ring of prompts; with only the claude.ai export, the peak hour | Any source |
-| `models` | Most used model family, spheres by share | Claude Code |
+| `models` | Most used model family, one sphere per model by share, and a legend with the name and share of each (top seven plus the rest when there are more than eight) | Claude Code |
 | `projects` | Top five projects by tokens, **with names** | Claude Code |
 | `tools` | Actions Claude ran, by kind | Claude Code |
 | `prs` | Pull requests opened and merged, lines added | `gh` |
 | `words` | Words sent and written, the words chosen for the cards | Any source |
-| `scale` | Comparisons: the words Claude wrote as a shelf of 300-page books, then active hours as full days, lines of code in pull requests, actions per hour | Claude Code |
+| `scale` | What Claude wrote: the words as a shelf of 300-page books, then lines of code in pull requests and files edited | Claude Code |
 | `value` | API list-price value | Claude Code |
 | `records` | Best day in tokens and prompts, longest streak, parallel sessions | Any source |
 | `summary` | Six headline numbers on one screen | Any source |
@@ -75,7 +75,7 @@ Two dials change how long the video runs. `--seconds-per-scene` only changes how
 
 ## Totals only
 
-When the recap was built with `"timeline": false` (see "Totals only" in `SKILL.md`), the Reel follows it: the prompts scene shows bars by day of the week, the days scene shows one grid ordered by intensity and the tokens scene ranks the days from the busiest to the lightest. Nothing is drawn along the calendar.
+When the recap was built with `"timeline": false` (see "Totals only" in `SKILL.md`), the Reel follows it: the prompts scene shows one bar per day of the week with the prompts of an average active day on top (prompts on that weekday divided by its days with activity), the days scene shows one grid ordered by intensity and the tokens scene ranks the days from the busiest to the lightest. Nothing is drawn along the calendar.
 
 ## The ending
 
